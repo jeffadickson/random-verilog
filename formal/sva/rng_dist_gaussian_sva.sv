@@ -17,6 +17,8 @@ module RngDistGaussianSpec_sva (
     invariant_unit_gauss_lower_bound: assert property (@(posedge clk) disable iff (1'b0) (($signed(z_unit_q16) >= (-$signed(20'(415364))))));
     invariant_positive_sign_matches: assert property (@(posedge clk) disable iff (1'b0) (((!((u_in[31] == 0))) || (($signed(z_unit_q16) >= $signed(20'(0)))))));
     invariant_negative_sign_matches: assert property (@(posedge clk) disable iff (1'b0) (((!((u_in[31] == 1))) || (($signed(z_unit_q16) <= $signed(20'(0)))))));
+    invariant_mu_zero_pos_nonneg: assert property (@(posedge clk) disable iff (1'b0) (((!(((mu_q16 == 0) && (u_in[31] == 0)))) || (($signed(gauss_q16) >= $signed(32'(0)))))));
+    invariant_mu_zero_neg_nonpos: assert property (@(posedge clk) disable iff (1'b0) (((!(((mu_q16 == 0) && (u_in[31] == 1)))) || (($signed(gauss_q16) <= $signed(32'(0)))))));
     invariant_unit_affine_identity: assert property (@(posedge clk) disable iff (1'b0) (((!(((mu_q16 == 0) && (sigma_q16 == 65536)))) || (($signed(gauss_q16) == 32'($signed(z_unit_q16)))))));
     invariant_zero_sigma_returns_mu: assert property (@(posedge clk) disable iff (1'b0) (((!((sigma_q16 == 0))) || ((gauss_q16 == mu_q16)))));
     cover_cover_positive_3sigma_tail: cover property (@(posedge clk) disable iff (1'b0) (($signed(z_unit_q16) > $signed(20'(196608)))));

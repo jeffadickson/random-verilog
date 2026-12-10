@@ -17,12 +17,16 @@ contract RngDistEngineSpec for rng_dist_engine {
         (out_valid && !out_ready && !busy) => !ca_step_en;
 
     // 4. Inductive internal FSM bounds (strengthening for k=1 unbounded proof)
+    invariant fsm_state_legal:
+        unsigned(state_q) <= 4;
     invariant binom_acc_le_iter:
         (state_q == 1) => (unsigned(acc_cnt_q) <= unsigned(resize(iter_cnt_q, 16)));
     invariant binom_iter_lt_n:
         (state_q == 1) => (unsigned(iter_cnt_q) < unsigned(binom_n_q));
     invariant poisson_acc_le_255:
         (state_q == 2) => (unsigned(acc_cnt_q) <= 255);
+    invariant unif_rej_span_ge2:
+        (state_q == 4) => (unsigned(latched_p_q) >= 2);
 
     // 5. Distribution domain range invariants
     invariant bernoulli_binary_output:
@@ -34,8 +38,9 @@ contract RngDistEngineSpec for rng_dist_engine {
     invariant geometric_bounded_output:
         (out_valid && (out_mode == 6)) => (unsigned(out_data) <= 65535);
 
-    // Reachability covers for all 8 distributions
+    // Reachability covers for all 8 distributions + zero-bias ranged uniform rejection
     cover cover_uniform:     out_valid && (out_mode == 0);
+    cover cover_unif_rej:    state_q == 4;
     cover cover_gaussian:    out_valid && (out_mode == 1);
     cover cover_exponential: out_valid && (out_mode == 2);
     cover cover_bernoulli:   out_valid && (out_mode == 3);

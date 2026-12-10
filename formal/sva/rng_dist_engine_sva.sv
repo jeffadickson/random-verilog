@@ -6,6 +6,7 @@ module RngDistEngineSpec_sva (
     input logic ca_step_en,
     input logic clk,
     input logic iter_cnt_q,
+    input logic latched_p_q,
     input logic out_data,
     input logic out_mode,
     input logic out_ready,
@@ -23,14 +24,17 @@ module RngDistEngineSpec_sva (
     invariant_handshake_stable_under_backpressure: assert property (@(posedge clk) disable iff ((!rst_n)) (vf_hist >= 8'd1) |-> (((!($past(((rst_n && out_valid) && (!out_ready))))) || (((out_valid && $stable(out_data)) && $stable(out_mode))))));
     invariant_reset_quiescent: assert property (@(posedge clk) disable iff ((!rst_n)) (vf_hist >= 8'd1) |-> (((!($past((!rst_n)))) || (((!out_valid) && (!busy))))));
     invariant_backpressure_pauses_ca_idle: assert property (@(posedge clk) disable iff ((!rst_n)) (((!(((out_valid && (!out_ready)) && (!busy)))) || ((!ca_step_en)))));
+    invariant_fsm_state_legal: assert property (@(posedge clk) disable iff ((!rst_n)) (($unsigned(state_q) <= 4)));
     invariant_binom_acc_le_iter: assert property (@(posedge clk) disable iff ((!rst_n)) (((!((state_q == 1))) || (($unsigned(acc_cnt_q) <= $unsigned(16'(iter_cnt_q)))))));
     invariant_binom_iter_lt_n: assert property (@(posedge clk) disable iff ((!rst_n)) (((!((state_q == 1))) || (($unsigned(iter_cnt_q) < $unsigned(binom_n_q))))));
     invariant_poisson_acc_le_255: assert property (@(posedge clk) disable iff ((!rst_n)) (((!((state_q == 2))) || (($unsigned(acc_cnt_q) <= 255)))));
+    invariant_unif_rej_span_ge2: assert property (@(posedge clk) disable iff ((!rst_n)) (((!((state_q == 4))) || (($unsigned(latched_p_q) >= 2)))));
     invariant_bernoulli_binary_output: assert property (@(posedge clk) disable iff ((!rst_n)) (((!((out_valid && (out_mode == 3)))) || (($unsigned(out_data) <= 1)))));
     invariant_binomial_bounded_output: assert property (@(posedge clk) disable iff ((!rst_n)) (((!((out_valid && (out_mode == 4)))) || (($unsigned(out_data) <= 255)))));
     invariant_poisson_bounded_output: assert property (@(posedge clk) disable iff ((!rst_n)) (((!((out_valid && (out_mode == 5)))) || (($unsigned(out_data) <= 255)))));
     invariant_geometric_bounded_output: assert property (@(posedge clk) disable iff ((!rst_n)) (((!((out_valid && (out_mode == 6)))) || (($unsigned(out_data) <= 65535)))));
     cover_cover_uniform: cover property (@(posedge clk) disable iff ((!rst_n)) ((out_valid && (out_mode == 0))));
+    cover_cover_unif_rej: cover property (@(posedge clk) disable iff ((!rst_n)) ((state_q == 4)));
     cover_cover_gaussian: cover property (@(posedge clk) disable iff ((!rst_n)) ((out_valid && (out_mode == 1))));
     cover_cover_exponential: cover property (@(posedge clk) disable iff ((!rst_n)) ((out_valid && (out_mode == 2))));
     cover_cover_bernoulli: cover property (@(posedge clk) disable iff ((!rst_n)) ((out_valid && (out_mode == 3))));
@@ -40,4 +44,4 @@ module RngDistEngineSpec_sva (
     cover_cover_laplace: cover property (@(posedge clk) disable iff ((!rst_n)) ((out_valid && (out_mode == 7))));
 endmodule
 
-bind rng_dist_engine RngDistEngineSpec_sva u_RngDistEngineSpec (.acc_cnt_q(acc_cnt_q), .binom_n_q(binom_n_q), .busy(busy), .ca_step_en(ca_step_en), .clk(clk), .iter_cnt_q(iter_cnt_q), .out_data(out_data), .out_mode(out_mode), .out_ready(out_ready), .out_valid(out_valid), .rst_n(rst_n), .state_q(state_q));
+bind rng_dist_engine RngDistEngineSpec_sva u_RngDistEngineSpec (.acc_cnt_q(acc_cnt_q), .binom_n_q(binom_n_q), .busy(busy), .ca_step_en(ca_step_en), .clk(clk), .iter_cnt_q(iter_cnt_q), .latched_p_q(latched_p_q), .out_data(out_data), .out_mode(out_mode), .out_ready(out_ready), .out_valid(out_valid), .rst_n(rst_n), .state_q(state_q));

@@ -12,7 +12,7 @@ contract RngAxiTopSpec for rng_axi_top {
         prev(!aresetn) => (!s_axil_bvalid && !s_axil_rvalid && !m_axis_tvalid);
 
     invariant reset_ready_low:
-        !aresetn => (!s_axil_awready && !s_axil_wready && !s_axil_arready);
+        prev(!aresetn) => (!s_axil_awready && !s_axil_wready && !s_axil_arready);
 
     // Write Response channel stability under !BREADY backpressure
     invariant axil_b_stable_under_backpressure:
@@ -77,4 +77,5 @@ contract RngAxiTopSpec for rng_axi_top {
     cover cover_axil_read_slverr:  s_axil_rvalid && s_axil_rready && (s_axil_rresp == 2);
     cover cover_axis_beat:         m_axis_tvalid && m_axis_tready;
     cover cover_axis_tlast:        m_axis_tvalid && m_axis_tready && m_axis_tlast;
+    cover cover_warmup_busy:       !ca_ready;
 }

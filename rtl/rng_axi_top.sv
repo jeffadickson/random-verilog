@@ -65,6 +65,8 @@ module rng_axi_top #(
     logic        ctrl_range_en_q    = 1'b0;
     logic        ctrl_frame_en_q    = 1'b0;
     logic        ctrl_single_step_q = 1'b0;
+    logic        ctrl_warmup_en_q   = 1'b1;
+    logic        rst_released_q     = 1'b0;
 
     logic [2:0]  dist_mode_q        = `DIST_UNIFORM;
     logic [31:0] seed_lo_q          = DEFAULT_SEED[31:0];
@@ -84,16 +86,18 @@ module rng_axi_top #(
     logic [31:0] ca_rand32;
     logic        ca_sign_unused;
     logic        ca_zero_clamped;
+    logic        ca_ready;
     logic        ca_step_en;
     logic        ca_nonzero;
 
     assign ca_nonzero = (ca_state != 64'd0);
 
     rng_ca90_150 #(
-        .WIDTH        (64),
-        .RULE_MASK    (CA_RULE_MASK),
-        .DEFAULT_SEED (DEFAULT_SEED),
-        .LEAP_STEPS   (LEAP_STEPS)
+        .WIDTH         (64),
+        .RULE_MASK     (CA_RULE_MASK),
+        .DEFAULT_SEED  (DEFAULT_SEED),
+        .LEAP_STEPS    (LEAP_STEPS),
+        .WARMUP_CYCLES (18)
     ) u_ca_core (
         .clk               (aclk),
         .rst_n             (aresetn),
@@ -102,6 +106,8 @@ module rng_axi_top #(
         .seed_in           ({seed_hi_q, seed_lo_q}),
         .whiten_en         (ctrl_whiten_q),
         .single_step_mode  (ctrl_single_step_q),
+        .warmup_en         (ctrl_warmup_en_q),
+        .ready_out         (ca_ready),
         .state_out         (ca_state),
         .rand32_out        (ca_rand32),
         .sign_bit_out      (ca_sign_unused),
@@ -120,7 +126,7 @@ module rng_axi_top #(
     rng_dist_engine u_dist_engine (
         .clk        (aclk),
         .rst_n      (aresetn),
-        .enable     (ctrl_enable_q),
+        .enable     (ctrl_enable_q && ca_ready),
         .flush      (soft_rst_pulse_q),
         .dist_mode  (dist_mode_q),
         .range_en   (ctrl_range_en_q),
@@ -215,10 +221,10 @@ module rng_axi_top #(
     logic [31:0]       rdata_q   = 32'd0;
     logic [1:0]        rresp_q   = `AXI_RESP_OKAY;
 
-    // Registered READY signals: accept new channel only when slot & response are free
-    assign s_axil_awready = aresetn && !aw_held_q && !bvalid_q;
-    assign s_axil_wready  = aresetn && !w_held_q  && !bvalid_q;
-    assign s_axil_arready = aresetn && !rvalid_q;
+    // Pure flip-flop-driven READY signals: zero combinational path from async aresetn!
+    assign s_axil_awready = rst_released_q && !aw_held_q && !bvalid_q;
+    assign s_axil_wready  = rst_released_q && !w_held_q  && !bvalid_q;
+    assign s_axil_arready = rst_released_q && !rvalid_q;
 
     assign s_axil_bvalid  = bvalid_q;
     assign s_axil_bresp   = bresp_q;
@@ -285,7 +291,8 @@ module rng_axi_top #(
     logic [31:0] ctrl_merged;
 
     assign ctrl_word = {
-        24'd0,
+        23'd0,
+        ctrl_warmup_en_q,
         ctrl_single_step_q,
         ctrl_frame_en_q,
         ctrl_range_en_q,
@@ -298,7 +305,8 @@ module rng_axi_top #(
 
     assign status_word = {
         `RNG_IP_VERSION,
-        9'd0,
+        8'd0,
+        !ca_ready,
         eng_mode,
         ca_nonzero,
         ca_zero_clamped,
@@ -310,6 +318,7 @@ module rng_axi_top #(
 
     always_ff @(posedge aclk or negedge aresetn) begin
         if (!aresetn) begin
+            rst_released_q     <= 1'b0;
             aw_held_q          <= 1'b0;
             aw_addr_q          <= {ADDR_W{1'b0}};
             w_held_q           <= 1'b0;
@@ -327,6 +336,7 @@ module rng_axi_top #(
             ctrl_range_en_q    <= 1'b0;
             ctrl_frame_en_q    <= 1'b0;
             ctrl_single_step_q <= 1'b0;
+            ctrl_warmup_en_q   <= 1'b1;
 
             dist_mode_q        <= `DIST_UNIFORM;
             seed_lo_q          <= DEFAULT_SEED[31:0];
@@ -338,6 +348,7 @@ module rng_axi_top #(
             reseed_pulse_q     <= 1'b0;
             soft_rst_pulse_q   <= 1'b0;
         end else begin
+            rst_released_q   <= 1'b1;
             // Single-cycle W1P command pulses auto-clear
             reseed_pulse_q   <= 1'b0;
             soft_rst_pulse_q <= 1'b0;
@@ -364,6 +375,7 @@ module rng_axi_top #(
                             ctrl_range_en_q    <= ctrl_merged[5];
                             ctrl_frame_en_q    <= ctrl_merged[6];
                             ctrl_single_step_q <= ctrl_merged[7];
+                            ctrl_warmup_en_q   <= ctrl_merged[8];
                         end
                         LP_REG_DIST_MODE: begin
                             if (wr_strb[0]) begin

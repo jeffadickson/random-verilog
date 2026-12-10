@@ -318,6 +318,7 @@ public static class StatEvaluator
         double jb = (x.Length / 6.0) * (mom.Skewness * mom.Skewness + 0.25 * mom.ExcessKurtosis * mom.ExcessKurtosis);
         double jbP = Math.Exp(-0.5 * jb);
         var acf = ComputeAcf(x, 32);
+        var (lbQ, lbP) = NistBattery.LjungBox(x, 20);
         var (_, _, flatness, peakDb) = WelchPsd(x, 256);
 
         // Empirical sigma band coverages
@@ -332,10 +333,12 @@ public static class StatEvaluator
             ["within_1sigma"] = c1,
             ["within_2sigma"] = c2,
             ["within_3sigma"] = c3,
-            ["lag1_acf"] = acf[0]
+            ["lag1_acf"] = acf[0],
+            ["ljung_box_q20"] = lbQ,
+            ["ljung_box_p"] = lbP
         };
 
-        bool passed = ksP > 0.005 && chi2P > 0.005 && adP > 0.005 && jbP > 0.005 && flatness > 0.90;
+        bool passed = ksP > 0.005 && chi2P > 0.005 && adP > 0.005 && jbP > 0.005 && lbP > 0.005 && flatness > 0.90;
         return new(name, mom, ksD, ksP, chi2, df, chi2P, a2, adP, jb, jbP, acf, passed, extra);
     }
 

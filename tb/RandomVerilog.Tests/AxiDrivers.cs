@@ -30,6 +30,7 @@ public static class RngRegs
     public const uint CtrlRangeEn    = 1U << 5;
     public const uint CtrlFrameEn    = 1U << 6;
     public const uint CtrlSingleStep = 1U << 7;
+    public const uint CtrlWarmupEn   = 1U << 8;
 
     public const uint DistUniform     = 0;
     public const uint DistGaussian    = 1;
@@ -306,10 +307,10 @@ public sealed class RngAxiHarness
 
     public async Task ConfigureAndReseed(uint distMode, uint paramA, uint paramB,
         ulong seed, bool whiten = true, bool streamEn = true, bool rangeEn = false,
-        bool frameEn = false, uint frameLen = 256, bool singleStep = false)
+        bool frameEn = false, uint frameLen = 256, bool singleStep = false, bool warmupEn = true)
     {
         // 1. Disable & drain any in-flight AXI-Stream beat cleanly
-        Check(await AxiWrite(RngRegs.Ctrl, RngRegs.CtrlWhiten | RngRegs.CtrlStreamEn, axisReady: true) == RngRegs.RespOkay, "CFG disable");
+        Check(await AxiWrite(RngRegs.Ctrl, RngRegs.CtrlWhiten | RngRegs.CtrlStreamEn | RngRegs.CtrlWarmupEn, axisReady: true) == RngRegs.RespOkay, "CFG disable");
         await StepIdle(2, axisReady: true);
 
         // 2. Write seed & parameters
@@ -324,11 +325,12 @@ public sealed class RngAxiHarness
                       | (streamEn ? RngRegs.CtrlStreamEn : 0U)
                       | (rangeEn ? RngRegs.CtrlRangeEn : 0U)
                       | (frameEn ? RngRegs.CtrlFrameEn : 0U)
-                      | (singleStep ? RngRegs.CtrlSingleStep : 0U);
+                      | (singleStep ? RngRegs.CtrlSingleStep : 0U)
+                      | (warmupEn ? RngRegs.CtrlWarmupEn : 0U);
 
         // 3. Pulse RESEED + SOFT_RESET while disabled so seed loads cleanly before first draw
         Check(await AxiWrite(RngRegs.Ctrl, baseCtrl | RngRegs.CtrlReseed | RngRegs.CtrlSoftReset, axisReady: true) == RngRegs.RespOkay, "CFG reseed");
-        await StepIdle(2, axisReady: true);
+        await StepIdle(warmupEn ? 22 : 2, axisReady: true);
 
         // 4. Enable generator
         Check(await AxiWrite(RngRegs.Ctrl, baseCtrl | RngRegs.CtrlEnable, axisReady: false) == RngRegs.RespOkay, "CFG enable");

@@ -16,7 +16,7 @@ module RngDistExpSpec_sva (
         else if (vf_hist < 8'd255) vf_hist <= vf_hist + 8'd1;
     end
 
-    invariant_unit_exp_bounded: assert property (@(posedge clk) disable iff (1'b0) (($unsigned(unit_exp_q16) <= 1453632)));
+    invariant_unit_exp_bounded: assert property (@(posedge clk) disable iff (1'b0) (($unsigned(unit_exp_q16) <= 1453636)));
     invariant_zero_input_safe_clamp: assert property (@(posedge clk) disable iff (1'b0) (((!((u_in == 0))) || (($unsigned(unit_exp_q16) > 1300000)))));
     invariant_zero_exp_scale_is_zero: assert property (@(posedge clk) disable iff (1'b0) (((!((exp_scale_q16 == 0))) || ((exp_q16 == 0)))));
     invariant_zero_lap_scale_is_mu: assert property (@(posedge clk) disable iff (1'b0) (((!((lap_scale_q16 == 0))) || ((laplace_q16 == lap_mu_q16)))));

@@ -37,7 +37,7 @@ if ($LASTEXITCODE -ne 0) { throw "Failed to build RandomVerilog.Tests" }
 # 3. Elaborate RTL with Icarus Verilog
 Write-Host "=== Compiling SystemVerilog RTL (Icarus Verilog -g2012) ===" -ForegroundColor Cyan
 & iverilog -g2012 -Wall -I $Rtl -s rng_axi_top -o "$WorkDir\top.vvp" `
-    "$Rtl\rng_gauss_lut.sv" "$Rtl\rng_exp_lut.sv" "$Rtl\rng_ca90_150.sv" `
+    "$Rtl\rng_clz32.sv" "$Rtl\rng_gauss_lut.sv" "$Rtl\rng_exp_lut.sv" "$Rtl\rng_ca90_150.sv" `
     "$Rtl\rng_dist_gaussian.sv" "$Rtl\rng_dist_exp.sv" "$Rtl\rng_dist_engine.sv" "$Rtl\rng_axi_top.sv"
 if ($LASTEXITCODE -ne 0) { throw "iverilog compilation failed" }
 

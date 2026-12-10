@@ -438,13 +438,121 @@ public static class ChartRenderer
         return sb.ToString();
     }
 
+    public static string RenderNistAndWeakSeedSvg(
+        NistBatteryResult nist,
+        NistBatteryResult weakWarmedNist,
+        uint[] weakUnwarmed,
+        uint[] weakWarmed,
+        DiscreteMetrics span3M)
+    {
+        int W = 1360, H = 470;
+        var sb = StartSvg(W, H);
+        sb.AppendLine($"  <text x=\"24\" y=\"32\" fill=\"#f8fafc\" font-size=\"19\" font-weight=\"700\">NIST SP 800-22 &amp; Dieharder Battery, Weak-Seed (64'h1) Warmup &amp; Zero-Bias Range Test</text>");
+        sb.AppendLine($"  <text x=\"24\" y=\"52\" fill=\"#94a3b8\" font-size=\"12\">Default Seed Battery: {(nist.AllPassed ? "11/11 PASS" : "CHECK")} | Weak Seed 64'h1 (Warmed): {(weakWarmedNist.AllPassed ? "11/11 PASS" : "CHECK")} | Zero-Bias [0, 3) χ²(2) p={F(span3M.Chi2PValue, 3)}</text>");
+
+        // Panel A: NIST SP 800-22 + Dieharder + Ljung-Box p-value bar chart
+        double px = 20, py = 70, pw = 560, ph = 380;
+        DrawPanelFrame(sb, px, py, pw, ph,
+            "A. NIST SP 800-22 & Dieharder p-Value Battery (α = 0.01)",
+            $"Ljung-Box Q(20)={F(nist.LjungBoxQ20, 2)} (p={F(nist.LjungBoxP, 3)}) | Birthday p={F(nist.BirthdayP, 3)} | 3D Serial p={F(nist.Serial3DP, 3)}",
+            nist.AllPassed);
+        {
+            var items = new (string Label, double P)[]
+            {
+                ("Monobit", nist.MonobitP),
+                ("BlockFreq", nist.BlockFreqP),
+                ("Runs", nist.RunsP),
+                ("LongRun", nist.LongestRunP),
+                ("CusumFwd", nist.CusumFwdP),
+                ("CusumBwd", nist.CusumBwdP),
+                ("ApEn(2)", nist.ApEnP),
+                ("2D Serial", nist.Serial2DP),
+                ("3D Serial", nist.Serial3DP),
+                ("Birthday", nist.BirthdayP),
+                ("Ljung-Box", nist.LjungBoxP),
+            };
+            double left = px + 88, top = py + 52, plotW = pw - 110, plotH = ph - 74;
+            double rowH = plotH / items.Length;
+            // Alpha = 0.01 threshold line
+            double alphaX = left + 0.01 * plotW;
+            sb.AppendLine($"  <line x1=\"{F(alphaX)}\" y1=\"{F(top)}\" x2=\"{F(alphaX)}\" y2=\"{F(top + plotH)}\" stroke=\"#ef4444\" stroke-width=\"1.2\" stroke-dasharray=\"3,3\"/>");
+            for (double tick = 0; tick <= 1.0; tick += 0.25)
+            {
+                double tx = left + tick * plotW;
+                sb.AppendLine($"  <line x1=\"{F(tx)}\" y1=\"{F(top)}\" x2=\"{F(tx)}\" y2=\"{F(top + plotH)}\" stroke=\"#334155\" stroke-width=\"0.6\" stroke-dasharray=\"2,3\"/>");
+                sb.AppendLine($"  <text x=\"{F(tx)}\" y=\"{F(top + plotH + 14)}\" text-anchor=\"middle\" fill=\"#94a3b8\" font-size=\"9.5\">{F(tick, 2)}</text>");
+            }
+            for (int i = 0; i < items.Length; i++)
+            {
+                double ry = top + i * rowH;
+                double bw = Math.Max(2.0, Math.Clamp(items[i].P, 0, 1) * plotW);
+                string col = items[i].P > 0.01 ? "#34d399" : "#ef4444";
+                sb.AppendLine($"  <text x=\"{F(left - 6)}\" y=\"{F(ry + rowH * 0.65)}\" text-anchor=\"end\" fill=\"#cbd5e1\" font-size=\"10.5\">{Esc(items[i].Label)}</text>");
+                sb.AppendLine($"  <rect x=\"{F(left)}\" y=\"{F(ry + 4)}\" width=\"{F(bw)}\" height=\"{F(rowH - 8)}\" fill=\"{col}\" fill-opacity=\"0.82\" rx=\"3\"/>");
+                sb.AppendLine($"  <text x=\"{F(left + bw + 5)}\" y=\"{F(ry + rowH * 0.65)}\" fill=\"#e2e8f0\" font-size=\"9.5\">{F(items[i].P, 3)}</text>");
+            }
+        }
+
+        // Panel B: Weak-Seed 64'h1 Light-Cone Diffusion (Unwarmed vs 18-Cycle Warmed)
+        double bx = 598, by = 70, bw2 = 430, bh2 = 380;
+        DrawPanelFrame(sb, bx, by, bw2, bh2,
+            "B. Weak-Seed (64'h1) Light-Cone Diffusion",
+            "Word Hamming Weight (Ideal=16/32) | Red=Unwarmed | Green=18-Cycle Warmed",
+            weakWarmedNist.AllPassed);
+        {
+            double left = bx + 44, top = by + 54, plotW = bw2 - 62, plotH = bh2 - 84;
+            int pts = Math.Min(32, Math.Min(weakUnwarmed.Length, weakWarmed.Length));
+            for (int y = 0; y <= 32; y += 8)
+            {
+                double gy = top + (1.0 - y / 32.0) * plotH;
+                sb.AppendLine($"  <line x1=\"{F(left)}\" y1=\"{F(gy)}\" x2=\"{F(left + plotW)}\" y2=\"{F(gy)}\" stroke=\"#334155\" stroke-width=\"0.7\" stroke-dasharray=\"3,3\"/>");
+                sb.AppendLine($"  <text x=\"{F(left - 6)}\" y=\"{F(gy + 3.5)}\" text-anchor=\"end\" fill=\"#94a3b8\" font-size=\"9.5\">{y}</text>");
+            }
+            // Ideal 16-bit line
+            double midY = top + 0.5 * plotH;
+            sb.AppendLine($"  <line x1=\"{F(left)}\" y1=\"{F(midY)}\" x2=\"{F(left + plotW)}\" y2=\"{F(midY)}\" stroke=\"#fbbf24\" stroke-width=\"1.2\" stroke-dasharray=\"5,4\"/>");
+
+            var pUnw = new StringBuilder();
+            var pWrm = new StringBuilder();
+            for (int i = 0; i < pts; i++)
+            {
+                double sx = left + (i / (double)(pts - 1)) * plotW;
+                int hu = System.Numerics.BitOperations.PopCount(weakUnwarmed[i]);
+                int hw = System.Numerics.BitOperations.PopCount(weakWarmed[i]);
+                double yu = top + (1.0 - hu / 32.0) * plotH;
+                double yw = top + (1.0 - hw / 32.0) * plotH;
+                pUnw.Append(F(sx)).Append(',').Append(F(yu)).Append(' ');
+                pWrm.Append(F(sx)).Append(',').Append(F(yw)).Append(' ');
+            }
+            sb.AppendLine($"  <polyline fill=\"none\" stroke=\"#f87171\" stroke-width=\"2.2\" points=\"{pUnw}\"/>");
+            sb.AppendLine($"  <polyline fill=\"none\" stroke=\"#34d399\" stroke-width=\"2.2\" points=\"{pWrm}\"/>");
+            for (int t = 0; t <= 32; t += 8)
+            {
+                double tx = left + (Math.Min(t, pts - 1) / (double)(pts - 1)) * plotW;
+                sb.AppendLine($"  <text x=\"{F(tx)}\" y=\"{F(top + plotH + 15)}\" text-anchor=\"middle\" fill=\"#94a3b8\" font-size=\"9.5\">beat {t}</text>");
+            }
+        }
+
+        // Panel C: Zero-Bias Bitmask Rejection Ranged Uniform [0, 3)
+        double cx = 1046, cy = 70, cw = 294, ch = 380;
+        DrawDiscretePmfPanel(sb, cx, cy, cw, ch,
+            "C. Zero-Bias Ranged [0, 3)",
+            $"N={span3M.Moments.Count} | χ²(2)={F(span3M.Chi2Stat, 2)} p={F(span3M.Chi2PValue, 3)} | TVD={F(span3M.TotalVariationDist, 4)}",
+            span3M, "#38bdf8", "#fbbf24");
+
+        sb.AppendLine("</svg>");
+        return sb.ToString();
+    }
+
     public static string RenderHtmlReport(
         long totalCycles, long axisStalls,
         PrngCoreMetrics ca1, PrngCoreMetrics ca4, PrngCoreMetrics unif,
-        ContinuousMetrics ranged, ContinuousMetrics gaussStd, ContinuousMetrics gaussAff,
+        NistBatteryResult nistDefault, NistBatteryResult nistWeakWarmed,
+        ContinuousMetrics ranged, DiscreteMetrics span3M,
+        ContinuousMetrics gaussStd, ContinuousMetrics gaussAff,
         ContinuousMetrics expM, ContinuousMetrics lapM,
         DiscreteMetrics bernM, DiscreteMetrics binomM, DiscreteMetrics poisM, DiscreteMetrics geomM,
-        string svgAll, string svgGauss, string svgCa, string svgUnif)
+        string svgAll, string svgGauss, string svgCa, string svgUnif, string svgNist)
     {
         string Badge(bool ok) => ok
             ? "<span class=\"pass\">PASS</span>"
@@ -526,8 +634,19 @@ public static class ChartRenderer
       <tr><td>Binomial(n=20, p=0.40)</td><td>{{binomM.Moments.Count}}</td><td>{{F(binomM.Moments.Mean,4)}} (8.000)</td><td>{{F(binomM.Moments.StdDev,4)}} (2.191)</td><td>{{F(binomM.Chi2Stat,2)}} ({{binomM.Chi2Df}})</td><td>{{F(binomM.Chi2PValue,3)}}</td><td>{{F(binomM.TotalVariationDist,5)}}</td><td>{{F(binomM.KlDivergence,6)}}</td><td>{{Badge(binomM.Passed)}}</td></tr>
       <tr><td>Poisson(λ=4.5)</td><td>{{poisM.Moments.Count}}</td><td>{{F(poisM.Moments.Mean,4)}} (4.500)</td><td>{{F(poisM.Moments.StdDev,4)}} (2.121)</td><td>{{F(poisM.Chi2Stat,2)}} ({{poisM.Chi2Df}})</td><td>{{F(poisM.Chi2PValue,3)}}</td><td>{{F(poisM.TotalVariationDist,5)}}</td><td>{{F(poisM.KlDivergence,6)}}</td><td>{{Badge(poisM.Passed)}}</td></tr>
       <tr><td>Geometric(p=0.25)</td><td>{{geomM.Moments.Count}}</td><td>{{F(geomM.Moments.Mean,4)}} (3.000)</td><td>{{F(geomM.Moments.StdDev,4)}} (3.464)</td><td>{{F(geomM.Chi2Stat,2)}} ({{geomM.Chi2Df}})</td><td>{{F(geomM.Chi2PValue,3)}}</td><td>{{F(geomM.TotalVariationDist,5)}}</td><td>{{F(geomM.KlDivergence,6)}}</td><td>{{Badge(geomM.Passed)}}</td></tr>
+      <tr><td>Zero-Bias Uniform [0, 3)</td><td>{{span3M.Moments.Count}}</td><td>{{F(span3M.Moments.Mean,4)}} (1.000)</td><td>{{F(span3M.Moments.StdDev,4)}} (0.816)</td><td>{{F(span3M.Chi2Stat,2)}} ({{span3M.Chi2Df}})</td><td>{{F(span3M.Chi2PValue,3)}}</td><td>{{F(span3M.TotalVariationDist,5)}}</td><td>{{F(span3M.KlDivergence,6)}}</td><td>{{Badge(span3M.Passed)}}</td></tr>
     </tbody>
   </table>
+
+  <h2>6. NIST SP 800-22 &amp; Dieharder Battery, Weak-Seed (64'h1) Warmup &amp; Zero-Bias Range</h2>
+  <table>
+    <thead><tr><th>Seed Profile</th><th>Monobit p</th><th>BlockFreq p</th><th>Runs p</th><th>LongestRun p</th><th>CusumFwd p</th><th>CusumBwd p</th><th>ApEn(2) p</th><th>2D Serial p</th><th>3D Serial p</th><th>Birthday p</th><th>Ljung-Box p</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>Default Seed (Warmed)</td><td>{{F(nistDefault.MonobitP,3)}}</td><td>{{F(nistDefault.BlockFreqP,3)}}</td><td>{{F(nistDefault.RunsP,3)}}</td><td>{{F(nistDefault.LongestRunP,3)}}</td><td>{{F(nistDefault.CusumFwdP,3)}}</td><td>{{F(nistDefault.CusumBwdP,3)}}</td><td>{{F(nistDefault.ApEnP,3)}}</td><td>{{F(nistDefault.Serial2DP,3)}}</td><td>{{F(nistDefault.Serial3DP,3)}}</td><td>{{F(nistDefault.BirthdayP,3)}}</td><td>{{F(nistDefault.LjungBoxP,3)}}</td><td>{{Badge(nistDefault.AllPassed)}}</td></tr>
+      <tr><td>Weak Seed 64'h1 (18-cyc Warmup)</td><td>{{F(nistWeakWarmed.MonobitP,3)}}</td><td>{{F(nistWeakWarmed.BlockFreqP,3)}}</td><td>{{F(nistWeakWarmed.RunsP,3)}}</td><td>{{F(nistWeakWarmed.LongestRunP,3)}}</td><td>{{F(nistWeakWarmed.CusumFwdP,3)}}</td><td>{{F(nistWeakWarmed.CusumBwdP,3)}}</td><td>{{F(nistWeakWarmed.ApEnP,3)}}</td><td>{{F(nistWeakWarmed.Serial2DP,3)}}</td><td>{{F(nistWeakWarmed.Serial3DP,3)}}</td><td>{{F(nistWeakWarmed.BirthdayP,3)}}</td><td>{{F(nistWeakWarmed.LjungBoxP,3)}}</td><td>{{Badge(nistWeakWarmed.AllPassed)}}</td></tr>
+    </tbody>
+  </table>
+  <div class="chart">{{svgNist}}</div>
 </div>
 </body>
 </html>

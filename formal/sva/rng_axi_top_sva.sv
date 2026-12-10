@@ -3,6 +3,7 @@ module RngAxiTopSpec_sva (
     input logic aclk,
     input logic aresetn,
     input logic ca_nonzero,
+    input logic ca_ready,
     input logic eng_data,
     input logic eng_mode,
     input logic eng_valid,
@@ -33,7 +34,7 @@ module RngAxiTopSpec_sva (
     end
 
     invariant_reset_channels_quiet: assert property (@(posedge aclk) disable iff ((!aresetn)) (vf_hist >= 8'd1) |-> (((!($past((!aresetn)))) || ((((!s_axil_bvalid) && (!s_axil_rvalid)) && (!m_axis_tvalid))))));
-    invariant_reset_ready_low: assert property (@(posedge aclk) disable iff ((!aresetn)) (((!((!aresetn))) || ((((!s_axil_awready) && (!s_axil_wready)) && (!s_axil_arready))))));
+    invariant_reset_ready_low: assert property (@(posedge aclk) disable iff ((!aresetn)) (vf_hist >= 8'd1) |-> (((!($past((!aresetn)))) || ((((!s_axil_awready) && (!s_axil_wready)) && (!s_axil_arready))))));
     invariant_axil_b_stable_under_backpressure: assert property (@(posedge aclk) disable iff ((!aresetn)) (vf_hist >= 8'd1) |-> (((!($past(((aresetn && s_axil_bvalid) && (!s_axil_bready))))) || ((s_axil_bvalid && $stable(s_axil_bresp))))));
     invariant_axil_r_stable_under_backpressure: assert property (@(posedge aclk) disable iff ((!aresetn)) (vf_hist >= 8'd1) |-> (((!($past(((aresetn && s_axil_rvalid) && (!s_axil_rready))))) || (((s_axil_rvalid && $stable(s_axil_rdata)) && $stable(s_axil_rresp))))));
     invariant_axil_bresp_legal: assert property (@(posedge aclk) disable iff ((!aresetn)) (((!(s_axil_bvalid)) || (((s_axil_bresp == 0) || (s_axil_bresp == 2))))));
@@ -50,6 +51,7 @@ module RngAxiTopSpec_sva (
     cover_cover_axil_read_slverr: cover property (@(posedge aclk) disable iff ((!aresetn)) (((s_axil_rvalid && s_axil_rready) && (s_axil_rresp == 2))));
     cover_cover_axis_beat: cover property (@(posedge aclk) disable iff ((!aresetn)) ((m_axis_tvalid && m_axis_tready)));
     cover_cover_axis_tlast: cover property (@(posedge aclk) disable iff ((!aresetn)) (((m_axis_tvalid && m_axis_tready) && m_axis_tlast)));
+    cover_cover_warmup_busy: cover property (@(posedge aclk) disable iff ((!aresetn)) ((!ca_ready)));
 endmodule
 
-bind rng_axi_top RngAxiTopSpec_sva u_RngAxiTopSpec (.aclk(aclk), .aresetn(aresetn), .ca_nonzero(ca_nonzero), .eng_data(eng_data), .eng_mode(eng_mode), .eng_valid(eng_valid), .m_axis_tdata(m_axis_tdata), .m_axis_tkeep(m_axis_tkeep), .m_axis_tlast(m_axis_tlast), .m_axis_tready(m_axis_tready), .m_axis_tuser(m_axis_tuser), .m_axis_tvalid(m_axis_tvalid), .s_axil_araddr(s_axil_araddr), .s_axil_arready(s_axil_arready), .s_axil_arvalid(s_axil_arvalid), .s_axil_awready(s_axil_awready), .s_axil_bready(s_axil_bready), .s_axil_bresp(s_axil_bresp), .s_axil_bvalid(s_axil_bvalid), .s_axil_rdata(s_axil_rdata), .s_axil_rready(s_axil_rready), .s_axil_rresp(s_axil_rresp), .s_axil_rvalid(s_axil_rvalid), .s_axil_wready(s_axil_wready));
+bind rng_axi_top RngAxiTopSpec_sva u_RngAxiTopSpec (.aclk(aclk), .aresetn(aresetn), .ca_nonzero(ca_nonzero), .ca_ready(ca_ready), .eng_data(eng_data), .eng_mode(eng_mode), .eng_valid(eng_valid), .m_axis_tdata(m_axis_tdata), .m_axis_tkeep(m_axis_tkeep), .m_axis_tlast(m_axis_tlast), .m_axis_tready(m_axis_tready), .m_axis_tuser(m_axis_tuser), .m_axis_tvalid(m_axis_tvalid), .s_axil_araddr(s_axil_araddr), .s_axil_arready(s_axil_arready), .s_axil_arvalid(s_axil_arvalid), .s_axil_awready(s_axil_awready), .s_axil_bready(s_axil_bready), .s_axil_bresp(s_axil_bresp), .s_axil_bvalid(s_axil_bvalid), .s_axil_rdata(s_axil_rdata), .s_axil_rready(s_axil_rready), .s_axil_rresp(s_axil_rresp), .s_axil_rvalid(s_axil_rvalid), .s_axil_wready(s_axil_wready));

@@ -6,11 +6,15 @@ contract RngDistGaussianSpec for rng_dist_gaussian {
     invariant unit_gauss_lower_bound:
         signed(z_unit_q16) >= -signed(resize(415364, 20));
 
-    // 2. Exact sign correspondence with input MSB u_in[31]
+    // 2. Exact sign correspondence with input MSB u_in[31] (both unit and zero-mean scaled)
     invariant positive_sign_matches:
         (u_in[31] == 0) => (signed(z_unit_q16) >= signed(resize(0, 20)));
     invariant negative_sign_matches:
         (u_in[31] == 1) => (signed(z_unit_q16) <= signed(resize(0, 20)));
+    invariant mu_zero_pos_nonneg:
+        ((mu_q16 == 0) && (u_in[31] == 0)) => (signed(gauss_q16) >= signed(resize(0, 32)));
+    invariant mu_zero_neg_nonpos:
+        ((mu_q16 == 0) && (u_in[31] == 1)) => (signed(gauss_q16) <= signed(resize(0, 32)));
 
     // 3. Identity scaling when mu == 0 and sigma == 1.0 (0x0001_0000):
     //    gauss_q16 matches sign-extended unit z_unit_q16 exactly
