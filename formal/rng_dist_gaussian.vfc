@@ -1,0 +1,29 @@
+// VeloFormal Contract: Piecewise-Linear CLZ Inverse-CDF Gaussian AWGN (`rng_dist_gaussian`)
+contract RngDistGaussianSpec for rng_dist_gaussian {
+    // 1. Unit Gaussian magnitude is strictly bounded by max ROM value (415364 = 6.338 sigma in S3.16)
+    invariant unit_gauss_upper_bound:
+        signed(z_unit_q16) <= signed(resize(415364, 20));
+    invariant unit_gauss_lower_bound:
+        signed(z_unit_q16) >= -signed(resize(415364, 20));
+
+    // 2. Exact sign correspondence with input MSB u_in[31]
+    invariant positive_sign_matches:
+        (u_in[31] == 0) => (signed(z_unit_q16) >= signed(resize(0, 20)));
+    invariant negative_sign_matches:
+        (u_in[31] == 1) => (signed(z_unit_q16) <= signed(resize(0, 20)));
+
+    // 3. Identity scaling when mu == 0 and sigma == 1.0 (0x0001_0000):
+    //    gauss_q16 matches sign-extended unit z_unit_q16 exactly
+    invariant unit_affine_identity:
+        ((mu_q16 == 0) && (sigma_q16 == 65536)) =>
+            (signed(gauss_q16) == resize(signed(z_unit_q16), 32));
+
+    // 4. Zero sigma collapses output deterministically to mu_q16
+    invariant zero_sigma_returns_mu:
+        (sigma_q16 == 0) => (gauss_q16 == mu_q16);
+
+    // Reachability covers across center and +/- 3 sigma tails
+    cover cover_positive_3sigma_tail: signed(z_unit_q16) > signed(resize(196608, 20));
+    cover cover_negative_3sigma_tail: signed(z_unit_q16) < -signed(resize(196608, 20));
+    cover cover_center_band:          (signed(z_unit_q16) >= -signed(resize(65536, 20))) && (signed(z_unit_q16) <= signed(resize(65536, 20)));
+}

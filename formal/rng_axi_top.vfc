@@ -1,0 +1,80 @@
+// VeloFormal Contract: AXI4-Lite + AXI4-Stream Multi-Distribution PRNG (`rng_axi_top`)
+contract RngAxiTopSpec for rng_axi_top {
+    clock posedge aclk;
+    reset when !aresetn;
+
+    // ========================================================================
+    // 1. AMBA AXI4-Lite Protocol Compliance
+    // ========================================================================
+
+    // Reset keeps all response channels and ready signals deasserted
+    invariant reset_channels_quiet:
+        prev(!aresetn) => (!s_axil_bvalid && !s_axil_rvalid && !m_axis_tvalid);
+
+    invariant reset_ready_low:
+        !aresetn => (!s_axil_awready && !s_axil_wready && !s_axil_arready);
+
+    // Write Response channel stability under !BREADY backpressure
+    invariant axil_b_stable_under_backpressure:
+        prev(aresetn && s_axil_bvalid && !s_axil_bready) =>
+            (s_axil_bvalid && stable(s_axil_bresp));
+
+    // Read Response channel stability under !RREADY backpressure
+    invariant axil_r_stable_under_backpressure:
+        prev(aresetn && s_axil_rvalid && !s_axil_rready) =>
+            (s_axil_rvalid && stable(s_axil_rdata) && stable(s_axil_rresp));
+
+    // Only legal OKAY (0) or SLVERR (2) response encodings are ever emitted
+    invariant axil_bresp_legal:
+        s_axil_bvalid => ((s_axil_bresp == 0) || (s_axil_bresp == 2));
+
+    invariant axil_rresp_legal:
+        s_axil_rvalid => ((s_axil_rresp == 0) || (s_axil_rresp == 2));
+
+    // Unaligned or out-of-range read address returns SLVERR with zeroed RDATA
+    invariant axil_read_invalid_addr_slverr:
+        prev(aresetn && s_axil_arvalid && s_axil_arready &&
+             ((s_axil_araddr[1:0] != 0) || (unsigned(s_axil_araddr) > 44))) =>
+            (s_axil_rvalid && (s_axil_rresp == 2) && (s_axil_rdata == 0));
+
+    // ========================================================================
+    // 2. AMBA AXI4-Stream Protocol Compliance
+    // ========================================================================
+
+    // Strict AXI4-Stream stability: TVALID, TDATA, TKEEP, TLAST, TUSER hold while !TREADY
+    invariant axis_stable_under_backpressure:
+        prev(aresetn && m_axis_tvalid && !m_axis_tready) =>
+            (m_axis_tvalid &&
+             stable(m_axis_tdata) &&
+             stable(m_axis_tkeep) &&
+             stable(m_axis_tlast) &&
+             stable(m_axis_tuser));
+
+    // All 4 byte lanes always valid on 32-bit sample stream
+    invariant axis_tkeep_all_ones:
+        m_axis_tkeep == 15;
+
+    // ========================================================================
+    // 3. Core PRNG & End-to-End Safety Invariants
+    // ========================================================================
+
+    // CA-90/150 lattice never enters the absorbing all-zero state
+    invariant ca_core_never_zero:
+        ca_nonzero;
+
+    // Bernoulli mode tagged on engine & AXI-Stream TUSER always carries {0, 1} payload
+    invariant eng_bernoulli_binary:
+        (eng_valid && (eng_mode == 3)) => (unsigned(eng_data) <= 1);
+    invariant axis_bernoulli_binary:
+        (m_axis_tvalid && (m_axis_tuser == 3)) => (unsigned(m_axis_tdata) <= 1);
+
+    // ========================================================================
+    // 4. Non-Vacuous Reachability Covers
+    // ========================================================================
+    cover cover_axil_write_okay:   s_axil_bvalid && s_axil_bready && (s_axil_bresp == 0);
+    cover cover_axil_write_slverr: s_axil_bvalid && s_axil_bready && (s_axil_bresp == 2);
+    cover cover_axil_read_okay:    s_axil_rvalid && s_axil_rready && (s_axil_rresp == 0);
+    cover cover_axil_read_slverr:  s_axil_rvalid && s_axil_rready && (s_axil_rresp == 2);
+    cover cover_axis_beat:         m_axis_tvalid && m_axis_tready;
+    cover cover_axis_tlast:        m_axis_tvalid && m_axis_tready && m_axis_tlast;
+}

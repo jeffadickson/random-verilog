@@ -1,0 +1,27 @@
+// VeloFormal Contract: Piecewise-Linear CLZ -ln(U) Exponential & Laplace (`rng_dist_exp`)
+contract RngDistExpSpec for rng_dist_exp {
+    // 1. Unit exponential -ln(U) is bounded within [0, 31*45426 + 45426] = [0, 1453632] (22.18 in U5.16)
+    invariant unit_exp_bounded:
+        unsigned(unit_exp_q16) <= 1453632;
+
+    // 2. Zero input u_in == 0 is safely clamped to u_safe == 1 -> max finite tail (no wraparound)
+    invariant zero_input_safe_clamp:
+        (u_in == 0) => (unsigned(unit_exp_q16) > 1300000);
+
+    // 3. Zero scale collapses Exponential to 0 and Laplace to lap_mu_q16
+    invariant zero_exp_scale_is_zero:
+        (exp_scale_q16 == 0) => (exp_q16 == 0);
+    invariant zero_lap_scale_is_mu:
+        (lap_scale_q16 == 0) => (laplace_q16 == lap_mu_q16);
+
+    // 4. Laplace sign symmetry around zero location (lap_mu_q16 == 0)
+    invariant laplace_pos_sign:
+        ((lap_mu_q16 == 0) && (sign_in == 0)) => (signed(laplace_q16) >= signed(resize(0, 32)));
+    invariant laplace_neg_sign:
+        ((lap_mu_q16 == 0) && (sign_in == 1)) => (signed(laplace_q16) <= signed(resize(0, 32)));
+
+    // Reachability covers
+    cover cover_exp_tail_gt5: unsigned(unit_exp_q16) > 327680;
+    cover cover_laplace_neg:  signed(laplace_q16) < -signed(resize(65536, 32));
+    cover cover_laplace_pos:  signed(laplace_q16) > signed(resize(65536, 32));
+}

@@ -1,0 +1,18 @@
+# Build & simulation scratch outputs
+build/
+results/
+**/bin/
+**/obj/
+*.vvp
+*.vcd
+*.fst
+*.log
+*.aig
+*.smt2
+*.btor2
+*.pyc
+__pycache__/
+.vs/
+.vscode/
+.DS_Store
+Thumbs.db
