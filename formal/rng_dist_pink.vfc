@@ -1,0 +1,21 @@
+// VeloFormal Contract: Paul Kellet 3-Pole Fixed-Point IIR Pink (1/f) Noise (`rng_dist_pink`)
+contract RngDistPinkSpec for rng_dist_pink {
+    clock posedge clk;
+    reset when !rst_n;
+
+    invariant reset_clears_state:
+        prev(!rst_n) => ((b0_q == 0) && (b1_q == 0) && (b2_q == 0));
+
+    invariant flush_clears_state:
+        prev(rst_n && flush) => ((b0_q == 0) && (b1_q == 0) && (b2_q == 0));
+
+    invariant hold_when_idle:
+        prev(rst_n && !flush && !step_en) => (stable(b0_q) && stable(b1_q) && stable(b2_q));
+
+    invariant zero_gain_returns_offset:
+        (gain_q16 == 0) => (pink_q16 == offset_q16);
+
+    cover cover_step_active: rst_n && !flush && step_en;
+    cover cover_pink_neg:    signed(pink_q16) < -signed(resize(65536, 32));
+    cover cover_pink_pos:    signed(pink_q16) > signed(resize(65536, 32));
+}

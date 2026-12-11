@@ -4,7 +4,7 @@
   <text x="24" y="52" fill="#94a3b8" font-size="12">Demonstrating why naive 1-step contiguous CA readout exhibits spatial-shift correlation, and how 4-step leapfrog + site-spacing + ARX whitening eliminate it completely</text>
   <rect x="20.00" y="70.00" width="434.00" height="410.00" fill="#1e293b" stroke="#334155" stroke-width="1.2" rx="8"/>
   <text x="34.00" y="92.00" fill="#f8fafc" font-size="13.5" font-weight="600">1. Raw 1-Step CA-90/150 (Contiguous [31:0])</text>
-  <text x="34.00" y="108.00" fill="#94a3b8" font-size="10.5">2D Serial χ²(63) = 8223.4 (p=0.000) | H=7.9938 b/B | Runs p=0.680</text>
+  <text x="34.00" y="108.00" fill="#94a3b8" font-size="10.5">2D Serial χ²(63) = 4160.9 (p=0.000) | H=7.9879 b/B | Runs p=0.408</text>
   <rect x="396.00" y="80.00" width="46" height="18" rx="9" fill="#7f1d1d" stroke="#ef4444" stroke-width="1"/>
   <text x="419.00" y="92.50" text-anchor="middle" fill="#fca5a5" font-size="10" font-weight="700">FAIL</text>
   <rect x="66.00" y="122.00" width="328.00" height="328.00" fill="#0f172a" stroke="#334155" stroke-width="1"/>
@@ -2511,7 +2511,7 @@
   <text x="230.00" y="468.00" text-anchor="middle" fill="#94a3b8" font-size="10">u(t) ∈ [0, 1)</text>
   <rect x="473.00" y="70.00" width="434.00" height="410.00" fill="#1e293b" stroke="#334155" stroke-width="1.2" rx="8"/>
   <text x="487.00" y="92.00" fill="#f8fafc" font-size="13.5" font-weight="600">2. 4-Step Leapfrog Site-Spaced CA-90/150</text>
-  <text x="487.00" y="108.00" fill="#94a3b8" font-size="10.5">2D Serial χ²(63) = 78.4 (p=0.091) | H=7.9937 b/B | Runs p=0.067</text>
+  <text x="487.00" y="108.00" fill="#94a3b8" font-size="10.5">2D Serial χ²(63) = 81.3 (p=0.060) | H=7.9865 b/B | Runs p=0.104</text>
   <rect x="849.00" y="80.00" width="46" height="18" rx="9" fill="#064e3b" stroke="#10b981" stroke-width="1"/>
   <text x="872.00" y="92.50" text-anchor="middle" fill="#34d399" font-size="10" font-weight="700">PASS</text>
   <rect x="519.00" y="122.00" width="328.00" height="328.00" fill="#0f172a" stroke="#334155" stroke-width="1"/>
@@ -5018,7 +5018,7 @@
   <text x="683.00" y="468.00" text-anchor="middle" fill="#94a3b8" font-size="10">u(t) ∈ [0, 1)</text>
   <rect x="926.00" y="70.00" width="434.00" height="410.00" fill="#1e293b" stroke="#334155" stroke-width="1.2" rx="8"/>
   <text x="940.00" y="92.00" fill="#f8fafc" font-size="13.5" font-weight="600">3. 4-Step Leapfrog + ARX-Whitened (Default)</text>
-  <text x="940.00" y="108.00" fill="#94a3b8" font-size="10.5">2D Serial χ²(63) = 67.9 (p=0.314) | H=7.9976 b/B | Runs p=0.891</text>
+  <text x="940.00" y="108.00" fill="#94a3b8" font-size="10.5">2D Serial χ²(63) = 83.2 (p=0.045) | H=7.9952 b/B | Runs p=0.542</text>
   <rect x="1302.00" y="80.00" width="46" height="18" rx="9" fill="#064e3b" stroke="#10b981" stroke-width="1"/>
   <text x="1325.00" y="92.50" text-anchor="middle" fill="#34d399" font-size="10" font-weight="700">PASS</text>
   <rect x="972.00" y="122.00" width="328.00" height="328.00" fill="#0f172a" stroke="#334155" stroke-width="1"/>

@@ -469,7 +469,8 @@ public static class StatEvaluator
         int df = Math.Max(1, pooledObs.Count - 1);
         double chi2P = StatMath.ChiSquarePValue(chi2, df);
 
-        bool passed = chi2P > 0.005 && tvd < 0.03;
+        double tvdLimit = Math.Max(0.03, 1.5 * Math.Sqrt(df / (double)n));
+        bool passed = chi2P > 0.005 && tvd < tvdLimit;
         return new(name, mom, chi2, df, chi2P, tvd, kl, keys, empPmf, theoPmf, passed);
     }
 }

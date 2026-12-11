@@ -54,7 +54,7 @@ module rng_axi_top #(
     output logic              m_axis_tvalid,
     input  logic              m_axis_tready,
     output logic              m_axis_tlast,
-    output logic [2:0]        m_axis_tuser
+    output logic [3:0]        m_axis_tuser
 );
     // ------------------------------------------------------------------------
     // Control & Configuration Registers
@@ -68,7 +68,7 @@ module rng_axi_top #(
     logic        ctrl_warmup_en_q   = 1'b1;
     logic        rst_released_q     = 1'b0;
 
-    logic [2:0]  dist_mode_q        = `DIST_UNIFORM;
+    logic [3:0]  dist_mode_q        = `DIST_UNIFORM;
     logic [31:0] seed_lo_q          = DEFAULT_SEED[31:0];
     logic [31:0] seed_hi_q          = DEFAULT_SEED[63:32];
     logic [31:0] param_a_q          = 32'd0;
@@ -115,12 +115,12 @@ module rng_axi_top #(
     );
 
     // ------------------------------------------------------------------------
-    // Unified 8-Distribution Engine
+    // Unified 14-Distribution Engine
     // ------------------------------------------------------------------------
     logic        eng_valid;
     logic        eng_ready;
     logic [31:0] eng_data;
-    logic [2:0]  eng_mode;
+    logic [3:0]  eng_mode;
     logic        eng_busy;
 
     rng_dist_engine u_dist_engine (
@@ -147,7 +147,7 @@ module rng_axi_top #(
     logic        axis_valid_q = 1'b0;
     logic [31:0] axis_data_q  = 32'd0;
     logic        axis_last_q  = 1'b0;
-    logic [2:0]  axis_user_q  = `DIST_UNIFORM;
+    logic [3:0]  axis_user_q  = `DIST_UNIFORM;
     logic [31:0] frame_cnt_q  = 32'd0;
     logic        axil_sample_pop;
 
@@ -305,7 +305,7 @@ module rng_axi_top #(
 
     assign status_word = {
         `RNG_IP_VERSION,
-        8'd0,
+        7'd0,
         !ca_ready,
         eng_mode,
         ca_nonzero,
@@ -379,7 +379,7 @@ module rng_axi_top #(
                         end
                         LP_REG_DIST_MODE: begin
                             if (wr_strb[0]) begin
-                                dist_mode_q <= wr_data[2:0];
+                                dist_mode_q <= wr_data[3:0];
                             end
                         end
                         LP_REG_SEED_LO: begin
@@ -427,7 +427,7 @@ module rng_axi_top #(
                     case (s_axil_araddr)
                         LP_REG_CTRL:         rdata_q <= ctrl_word;
                         LP_REG_STATUS:       rdata_q <= status_word;
-                        LP_REG_DIST_MODE:    rdata_q <= {29'd0, dist_mode_q};
+                        LP_REG_DIST_MODE:    rdata_q <= {28'd0, dist_mode_q};
                         LP_REG_SEED_LO:      rdata_q <= seed_lo_q;
                         LP_REG_SEED_HI:      rdata_q <= seed_hi_q;
                         LP_REG_PARAM_A:      rdata_q <= param_a_q;

@@ -40,6 +40,12 @@ public static class RngRegs
     public const uint DistPoisson     = 5;
     public const uint DistGeometric   = 6;
     public const uint DistLaplace     = 7;
+    public const uint DistRayleigh    = 8;
+    public const uint DistChiSq       = 9;
+    public const uint DistGamma       = 10;
+    public const uint DistCauchy      = 11;
+    public const uint DistStudentT    = 12;
+    public const uint DistPink        = 13;
 
     public const uint RespOkay   = 0;
     public const uint RespSlverr = 2;
@@ -56,7 +62,7 @@ public sealed class RngAxiHarness
     readonly Signal<W4> wstrb, tkeep;
     readonly Signal<W2> bresp, rresp;
     readonly Signal<W1> tvalid, tready, tlast;
-    readonly Signal<W3> tuser;
+    readonly Signal<W4> tuser;
 
     readonly SignalReadBatch outBatch;
     readonly uint[] snap = new uint[13];
@@ -93,7 +99,7 @@ public sealed class RngAxiHarness
         tvalid  = d.Child("m_axis_tvalid").Signal<W1>();
         tready  = d.Child("m_axis_tready").Signal<W1>();
         tlast   = d.Child("m_axis_tlast").Signal<W1>();
-        tuser   = d.Child("m_axis_tuser").Signal<W3>();
+        tuser   = d.Child("m_axis_tuser").Signal<W4>();
 
         outBatch = new SignalReadBatch(
             awready, wready, bvalid, bresp,

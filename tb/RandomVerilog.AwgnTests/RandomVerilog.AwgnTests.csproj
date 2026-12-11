@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <GenerateRuntimeConfigurationFiles>true</GenerateRuntimeConfigurationFiles>
+    <SharpTestBenchDir Condition="'$(SharpTestBenchDir)' == ''">..\..\..\SharpTestBench</SharpTestBenchDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(SharpTestBenchDir)\src\SharpTestBench\SharpTestBench.csproj" />
+  </ItemGroup>
+</Project>

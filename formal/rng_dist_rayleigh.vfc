@@ -1,0 +1,14 @@
+// VeloFormal Contract: Rayleigh(sigma) Envelope Generator (`rng_dist_rayleigh`)
+contract RngDistRayleighSpec for rng_dist_rayleigh {
+    invariant zero_exp_returns_zero:
+        (unit_exp_q16 == 0) => ((unit_ray_q16 == 0) && (rayleigh_q16 == 0));
+
+    invariant zero_sigma_returns_zero:
+        (sigma_q16 == 0) => (rayleigh_q16 == 0);
+
+    invariant unit_ray_bounded:
+        (unsigned(unit_exp_q16) <= 1453636) => (unsigned(unit_ray_q16) <= 440000);
+
+    cover cover_unit_gt_3: unsigned(unit_ray_q16) > 196608;
+    cover cover_scaled_nz: unsigned(rayleigh_q16) > 65536;
+}

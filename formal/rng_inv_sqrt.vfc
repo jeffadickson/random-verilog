@@ -1,0 +1,14 @@
+// VeloFormal Contract: Division-Free CLZ 1/sqrt(x) Unit (`rng_inv_sqrt`)
+contract RngInvSqrtSpec for rng_inv_sqrt {
+    invariant unit_input_approx_one:
+        (x_q16 == 65536) => ((unsigned(inv_sqrt_q16) >= 65530) && (unsigned(inv_sqrt_q16) <= 65540));
+
+    invariant four_input_approx_half:
+        (x_q16 == 262144) => ((unsigned(inv_sqrt_q16) >= 32764) && (unsigned(inv_sqrt_q16) <= 32772));
+
+    invariant nonzero_output_for_small_x:
+        (unsigned(x_q16) <= 65536) => (unsigned(inv_sqrt_q16) >= 65530);
+
+    cover cover_small_x: unsigned(x_q16) < 4096;
+    cover cover_large_x: unsigned(x_q16) > 655360;
+}

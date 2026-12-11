@@ -1,0 +1,14 @@
+// VeloFormal Contract: Cauchy / Lorentzian(x0, gamma) Generator (`rng_dist_cauchy`)
+contract RngDistCauchySpec for rng_dist_cauchy {
+    invariant zero_gamma_returns_x0:
+        (gamma_q16 == 0) => (cauchy_q16 == x0_q16);
+
+    invariant zero_x0_pos_nonneg:
+        ((x0_q16 == 0) && (u_in[31] == 0)) => (signed(cauchy_q16) >= signed(resize(0, 32)));
+
+    invariant zero_x0_neg_nonpos:
+        ((x0_q16 == 0) && (u_in[31] == 1)) => (signed(cauchy_q16) <= signed(resize(0, 32)));
+
+    cover cover_heavy_pos_tail: signed(cauchy_q16) > signed(resize(655360, 32));
+    cover cover_heavy_neg_tail: signed(cauchy_q16) < -signed(resize(655360, 32));
+}

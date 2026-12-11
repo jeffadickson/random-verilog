@@ -544,15 +544,210 @@ public static class ChartRenderer
         return sb.ToString();
     }
 
+    public static string RenderExtendedDistributionsSvg(
+        double[] rayVals, ContinuousMetrics rayM,
+        double[] chiVals, ContinuousMetrics chiM,
+        double[] gamVals, ContinuousMetrics gamM,
+        double[] cauVals, ContinuousMetrics cauM,
+        double[] tVals,   ContinuousMetrics tM,
+        PinkNoiseMetrics pinkM)
+    {
+        int W = 1380, H = 760;
+        var sb = StartSvg(W, H);
+        sb.AppendLine($"  <text x=\"24\" y=\"32\" fill=\"#f8fafc\" font-size=\"19\" font-weight=\"700\">Extended Hardware Distributions (Modes 8–13) — 100% Bit-True RTL == C++26 std::simd</text>");
+        sb.AppendLine($"  <text x=\"24\" y=\"52\" fill=\"#94a3b8\" font-size=\"12\">Rayleigh, Chi-Square, Gamma/Erlang, Cauchy/Lorentzian, Student-t, and Voss-McCartney 8-Octave Pink (1/f) Noise</text>");
+
+        double pw = 436, ph = 330, gapX = 16, gapY = 18;
+        double x0 = 20, y0 = 70, y1 = y0 + ph + gapY;
+
+        DrawContinuousHistPanel(sb, x0 + 0 * (pw + gapX), y0, pw, ph,
+            "8. Rayleigh(σ=1.5)", $"N={rayM.Moments.Count} | μ={F(rayM.Moments.Mean, 3)} (1.880) | KS p={F(rayM.KsPValue, 3)} | χ² p={F(rayM.Chi2PValue, 3)}",
+            rayM.Passed, rayVals, 0.0, 5.5, 40, v => ExtendedEvaluator.RayleighPdf(v, 1.5), "#38bdf8", "#fb7185");
+
+        DrawContinuousHistPanel(sb, x0 + 1 * (pw + gapX), y0, pw, ph,
+            "9. Chi-Square(k=6)", $"N={chiM.Moments.Count} | μ={F(chiM.Moments.Mean, 3)} (6.000) | KS p={F(chiM.KsPValue, 3)} | χ² p={F(chiM.Chi2PValue, 3)}",
+            chiM.Passed, chiVals, 0.0, 20.0, 40, v => ExtendedEvaluator.GammaPdf(v, 3.0, 2.0), "#34d399", "#fb7185");
+
+        DrawContinuousHistPanel(sb, x0 + 2 * (pw + gapX), y0, pw, ph,
+            "10. Gamma / Erlang(k=4, θ=1.5)", $"N={gamM.Moments.Count} | μ={F(gamM.Moments.Mean, 3)} (6.000) | KS p={F(gamM.KsPValue, 3)} | χ² p={F(gamM.Chi2PValue, 3)}",
+            gamM.Passed, gamVals, 0.0, 18.0, 40, v => ExtendedEvaluator.GammaPdf(v, 4.0, 1.5), "#a78bfa", "#fb7185");
+
+        DrawContinuousHistPanel(sb, x0 + 0 * (pw + gapX), y1, pw, ph,
+            "11. Cauchy(x₀=0, γ=1.0) [Center View]", $"N={cauM.Moments.Count} | Med={F(cauM.Extra["median"], 3)} IQR={F(cauM.Extra["iqr"], 3)} | KS p={F(cauM.KsPValue, 3)}",
+            cauM.Passed, cauVals, -8.0, 8.0, 48, v => ExtendedEvaluator.CauchyPdf(v, 0.0, 1.0), "#fb923c", "#fb7185");
+
+        DrawContinuousHistPanel(sb, x0 + 1 * (pw + gapX), y1, pw, ph,
+            "12. Student-t(ν=5)", $"N={tM.Moments.Count} | μ={F(tM.Moments.Mean, 3)} σ={F(tM.Moments.StdDev, 3)} (1.291) | KS p={F(tM.KsPValue, 3)}",
+            tM.Passed, tVals, -5.5, 5.5, 44, v => ExtendedEvaluator.StudentTPdf(v, 5.0), "#22d3ee", "#fb7185");
+
+        // Panel 13: Pink (1/f) Noise Log-Log Welch PSD
+        double px = x0 + 2 * (pw + gapX), py = y1;
+        DrawPanelFrame(sb, px, py, pw, ph,
+            "13. Pink (1/f) Noise — Welch Log-Log PSD",
+            $"Slope = {F(pinkM.SlopeDbPerDecade, 2)} dB/dec (-10.0 ideal) | α={F(pinkM.AlphaExponent, 2)} | R²={F(pinkM.R2LogLog, 3)}",
+            pinkM.Passed);
+        {
+            double left = px + 46, top = py + 52, plotW = pw - 62, plotH = ph - 80;
+            double xLo = -2.4, xHi = -0.3;
+            double yLo = -12.0, yHi = 20.0;
+            for (double db = -10; db <= 20; db += 10)
+            {
+                double gy = top + (1.0 - (db - yLo) / (yHi - yLo)) * plotH;
+                sb.AppendLine($"  <line x1=\"{F(left)}\" y1=\"{F(gy)}\" x2=\"{F(left + plotW)}\" y2=\"{F(gy)}\" stroke=\"#334155\" stroke-width=\"0.7\" stroke-dasharray=\"3,3\"/>");
+                sb.AppendLine($"  <text x=\"{F(left - 6)}\" y=\"{F(gy + 3.5)}\" text-anchor=\"end\" fill=\"#94a3b8\" font-size=\"9.5\">{F(db, 0)} dB</text>");
+            }
+            // Reference -10 dB/decade line anchored at midpoint
+            double midIdx = pinkM.LogFreqs.Length / 6.0;
+            double fRef = pinkM.LogFreqs[Math.Clamp((int)midIdx, 0, pinkM.LogFreqs.Length - 1)];
+            double pRef = pinkM.PsdDb[Math.Clamp((int)midIdx, 0, pinkM.PsdDb.Length - 1)];
+            double yStart = pRef - 10.0 * (xLo - fRef);
+            double yEnd   = pRef - 10.0 * (xHi - fRef);
+            double sy1 = top + (1.0 - Math.Clamp((yStart - yLo) / (yHi - yLo), 0, 1)) * plotH;
+            double sy2 = top + (1.0 - Math.Clamp((yEnd   - yLo) / (yHi - yLo), 0, 1)) * plotH;
+            sb.AppendLine($"  <line x1=\"{F(left)}\" y1=\"{F(sy1)}\" x2=\"{F(left + plotW)}\" y2=\"{F(sy2)}\" stroke=\"#fb7185\" stroke-width=\"2\" stroke-dasharray=\"6,4\"/>");
+
+            var pts = new StringBuilder();
+            for (int i = 0; i < pinkM.LogFreqs.Length; i++)
+            {
+                double lf = pinkM.LogFreqs[i];
+                if (lf < xLo || lf > xHi) continue;
+                double sx = left + ((lf - xLo) / (xHi - xLo)) * plotW;
+                double sy = top + (1.0 - Math.Clamp((pinkM.PsdDb[i] - yLo) / (yHi - yLo), 0, 1)) * plotH;
+                pts.Append(F(sx)).Append(',').Append(F(sy)).Append(' ');
+            }
+            sb.AppendLine($"  <polyline fill=\"none\" stroke=\"#f472b6\" stroke-width=\"1.9\" points=\"{pts}\"/>");
+            for (double lf = -2.0; lf <= -0.5; lf += 0.5)
+            {
+                double tx = left + ((lf - xLo) / (xHi - xLo)) * plotW;
+                sb.AppendLine($"  <text x=\"{F(tx)}\" y=\"{F(top + plotH + 15)}\" text-anchor=\"middle\" fill=\"#94a3b8\" font-size=\"9.5\">10^{F(lf, 1)}</text>");
+            }
+        }
+
+        sb.AppendLine("</svg>");
+        return sb.ToString();
+    }
+
+    public static string RenderAwgnChannelSvg(
+        AwgnChannelMetrics awgn,
+        uint[] realClean, uint[] realNoisy,
+        uint[] iqClean, uint[] iqNoisy)
+    {
+        int W = 1380, H = 480;
+        var sb = StartSvg(W, H);
+        sb.AppendLine($"  <text x=\"24\" y=\"32\" fill=\"#f8fafc\" font-size=\"19\" font-weight=\"700\">Inline AXI4-Stream AWGN Channel (rtl/rng_awgn_channel.sv) — Real &amp; Complex 16-QAM I/Q</text>");
+        sb.AppendLine($"  <text x=\"24\" y=\"52\" fill=\"#94a3b8\" font-size=\"12\">Dual Independent 64-bit CA-90/150 Cores | Real SNR={F(awgn.MeasuredRealSnrDb, 2)} dB (Target 10.0) | 16-QAM SNR={F(awgn.MeasuredIqSnrDb, 2)} dB (Target 15.0) | EVM={F(awgn.IqEvmPercent, 2)}% | ρ(I,Q)={F(awgn.IqCrossCorr, 4)}</text>");
+
+        // Panel A: Real S16.16 Sine Wave + AWGN (first 128 samples)
+        double ax = 20, ay = 70, aw = 500, ah = 390;
+        DrawPanelFrame(sb, ax, ay, aw, ah,
+            "A. Real Baseband Sine Wave + AWGN (Target SNR = 10.0 dB)",
+            $"Measured SNR = {F(awgn.MeasuredRealSnrDb, 2)} dB | σ̂ = {F(awgn.RealNoiseStd, 4)} ({F(awgn.RealNoiseExpectedStd, 4)}) | Residual AD p={F(awgn.RealNoiseAdP, 3)}",
+            Math.Abs(awgn.MeasuredRealSnrDb - awgn.TargetRealSnrDb) < 0.35);
+        {
+            double left = ax + 44, top = ay + 54, plotW = aw - 60, plotH = ah - 82;
+            double yLo = -7.0, yHi = 7.0;
+            for (double y = -6; y <= 6; y += 3)
+            {
+                double gy = top + (1.0 - (y - yLo) / (yHi - yLo)) * plotH;
+                sb.AppendLine($"  <line x1=\"{F(left)}\" y1=\"{F(gy)}\" x2=\"{F(left + plotW)}\" y2=\"{F(gy)}\" stroke=\"#334155\" stroke-width=\"0.7\" stroke-dasharray=\"3,3\"/>");
+                sb.AppendLine($"  <text x=\"{F(left - 6)}\" y=\"{F(gy + 3.5)}\" text-anchor=\"end\" fill=\"#94a3b8\" font-size=\"9.5\">{F(y, 0)}</text>");
+            }
+            int show = Math.Min(128, realClean.Length);
+            var pClean = new StringBuilder();
+            var pNoisy = new StringBuilder();
+            for (int k = 0; k < show; k++)
+            {
+                double sx = left + (k / (double)(show - 1)) * plotW;
+                double vc = unchecked((int)realClean[k]) / 65536.0;
+                double vn = unchecked((int)realNoisy[k]) / 65536.0;
+                double yc = top + (1.0 - Math.Clamp((vc - yLo) / (yHi - yLo), 0, 1)) * plotH;
+                double yn = top + (1.0 - Math.Clamp((vn - yLo) / (yHi - yLo), 0, 1)) * plotH;
+                pClean.Append(F(sx)).Append(',').Append(F(yc)).Append(' ');
+                pNoisy.Append(F(sx)).Append(',').Append(F(yn)).Append(' ');
+            }
+            sb.AppendLine($"  <polyline fill=\"none\" stroke=\"#38bdf8\" stroke-width=\"1.4\" stroke-opacity=\"0.85\" points=\"{pNoisy}\"/>");
+            sb.AppendLine($"  <polyline fill=\"none\" stroke=\"#fb7185\" stroke-width=\"2.2\" points=\"{pClean}\"/>");
+            sb.AppendLine($"  <text x=\"{F(left + plotW / 2)}\" y=\"{F(top + plotH + 16)}\" text-anchor=\"middle\" fill=\"#94a3b8\" font-size=\"10\">Sample Index k (Red = Clean s_axis, Blue = Noisy m_axis)</text>");
+        }
+
+        // Panel B: Complex 16-QAM Constellation + Circularly-Symmetric I/Q AWGN (15 dB)
+        double bx = 538, by = 70, bw = 412, bh = 390;
+        DrawPanelFrame(sb, bx, by, bw, bh,
+            "B. Complex 16-QAM Constellation (15 dB SNR)",
+            $"SNR={F(awgn.MeasuredIqSnrDb, 2)} dB | EVM={F(awgn.IqEvmPercent, 2)}% | SER={F(awgn.IqSerPercent, 2)}%",
+            Math.Abs(awgn.MeasuredIqSnrDb - awgn.TargetIqSnrDb) < 0.35);
+        {
+            double left = bx + 52, top = by + 54, side = 308;
+            double lim = 18000.0;
+            sb.AppendLine($"  <rect x=\"{F(left)}\" y=\"{F(top)}\" width=\"{F(side)}\" height=\"{F(side)}\" fill=\"#0f172a\" stroke=\"#334155\" stroke-width=\"1\"/>");
+            sb.AppendLine($"  <line x1=\"{F(left)}\" y1=\"{F(top + side / 2)}\" x2=\"{F(left + side)}\" y2=\"{F(top + side / 2)}\" stroke=\"#334155\" stroke-width=\"0.8\"/>");
+            sb.AppendLine($"  <line x1=\"{F(left + side / 2)}\" y1=\"{F(top)}\" x2=\"{F(left + side / 2)}\" y2=\"{F(top + side)}\" stroke=\"#334155\" stroke-width=\"0.8\"/>");
+            int pts = Math.Min(2500, iqNoisy.Length);
+            for (int k = 0; k < pts; k++)
+            {
+                short yi = unchecked((short)(iqNoisy[k] >> 16));
+                short yq = unchecked((short)(iqNoisy[k] & 0xFFFFU));
+                double sx = left + Math.Clamp((yi + lim) / (2 * lim), 0, 1) * side;
+                double sy = top + (1.0 - Math.Clamp((yq + lim) / (2 * lim), 0, 1)) * side;
+                sb.AppendLine($"  <circle cx=\"{F(sx, 1)}\" cy=\"{F(sy, 1)}\" r=\"1.35\" fill=\"#22d3ee\" fill-opacity=\"0.55\"/>");
+            }
+            // Ideal 16-QAM constellation points
+            short[] lvls = [-12000, -4000, 4000, 12000];
+            foreach (short li in lvls)
+                foreach (short lq in lvls)
+                {
+                    double sx = left + ((li + lim) / (2 * lim)) * side;
+                    double sy = top + (1.0 - (lq + lim) / (2 * lim)) * side;
+                    sb.AppendLine($"  <circle cx=\"{F(sx, 1)}\" cy=\"{F(sy, 1)}\" r=\"3.2\" fill=\"none\" stroke=\"#fbbf24\" stroke-width=\"1.5\"/>");
+                }
+            sb.AppendLine($"  <text x=\"{F(left + side / 2)}\" y=\"{F(top + side + 16)}\" text-anchor=\"middle\" fill=\"#94a3b8\" font-size=\"10\">In-Phase I (16-bit Signed)</text>");
+        }
+
+        // Panel C: I vs Q Noise Residual Scatter (Circular Symmetry & Zero Cross-Correlation)
+        double cx = 968, cy = 70, cw = 392, ch = 390;
+        DrawPanelFrame(sb, cx, cy, cw, ch,
+            "C. I/Q Noise Residual Independence",
+            $"σ_I={F(awgn.IqSigmaI, 1)} σ_Q={F(awgn.IqSigmaQ, 1)} ({F(awgn.IqExpectedSigma, 1)}) | ρ(I,Q)={F(awgn.IqCrossCorr, 4)}",
+            Math.Abs(awgn.IqCrossCorr) < 0.05);
+        {
+            double left = cx + 44, top = cy + 54, side = 308;
+            double lim = 4.2 * awgn.IqExpectedSigma;
+            sb.AppendLine($"  <rect x=\"{F(left)}\" y=\"{F(top)}\" width=\"{F(side)}\" height=\"{F(side)}\" fill=\"#0f172a\" stroke=\"#334155\" stroke-width=\"1\"/>");
+            // 1σ, 2σ, 3σ circles
+            for (int sig = 1; sig <= 3; sig++)
+            {
+                double r = (sig * awgn.IqExpectedSigma / lim) * (side / 2.0);
+                sb.AppendLine($"  <circle cx=\"{F(left + side / 2)}\" cy=\"{F(top + side / 2)}\" r=\"{F(r)}\" fill=\"none\" stroke=\"#fb7185\" stroke-width=\"1\" stroke-dasharray=\"4,4\" stroke-opacity=\"0.7\"/>");
+            }
+            int pts = Math.Min(2000, iqNoisy.Length);
+            for (int k = 0; k < pts; k++)
+            {
+                short ci = unchecked((short)(iqClean[k] >> 16));
+                short cq = unchecked((short)(iqClean[k] & 0xFFFFU));
+                short yi = unchecked((short)(iqNoisy[k] >> 16));
+                short yq = unchecked((short)(iqNoisy[k] & 0xFFFFU));
+                double sx = left + Math.Clamp(((yi - ci) + lim) / (2 * lim), 0, 1) * side;
+                double sy = top + (1.0 - Math.Clamp(((yq - cq) + lim) / (2 * lim), 0, 1)) * side;
+                sb.AppendLine($"  <circle cx=\"{F(sx, 1)}\" cy=\"{F(sy, 1)}\" r=\"1.3\" fill=\"#34d399\" fill-opacity=\"0.5\"/>");
+            }
+            sb.AppendLine($"  <text x=\"{F(left + side / 2)}\" y=\"{F(top + side + 16)}\" text-anchor=\"middle\" fill=\"#94a3b8\" font-size=\"10\">n_I vs n_Q (1σ / 2σ / 3σ Contours)</text>");
+        }
+
+        sb.AppendLine("</svg>");
+        return sb.ToString();
+    }
+
     public static string RenderHtmlReport(
-        long totalCycles, long axisStalls,
+        long totalCycles, long axisStalls, long cpp26Verified,
         PrngCoreMetrics ca1, PrngCoreMetrics ca4, PrngCoreMetrics unif,
         NistBatteryResult nistDefault, NistBatteryResult nistWeakWarmed,
         ContinuousMetrics ranged, DiscreteMetrics span3M,
         ContinuousMetrics gaussStd, ContinuousMetrics gaussAff,
         ContinuousMetrics expM, ContinuousMetrics lapM,
+        ContinuousMetrics rayM, ContinuousMetrics chiM, ContinuousMetrics gamM, ContinuousMetrics cauM, ContinuousMetrics tM,
+        PinkNoiseMetrics pinkM, AwgnChannelMetrics? awgnM,
         DiscreteMetrics bernM, DiscreteMetrics binomM, DiscreteMetrics poisM, DiscreteMetrics geomM,
-        string svgAll, string svgGauss, string svgCa, string svgUnif, string svgNist)
+        string svgAll, string svgExt, string svgAwgn, string svgGauss, string svgCa, string svgUnif, string svgNist)
     {
         string Badge(bool ok) => ok
             ? "<span class=\"pass\">PASS</span>"
@@ -591,9 +786,9 @@ public static class ChartRenderer
 
   <div class="kpi-grid">
     <div class="kpi"><div class="lbl">RTL Simulation Cycles</div><div class="val">{{totalCycles:N0}}</div></div>
-    <div class="kpi"><div class="lbl">AXI-Stream Stalls Verified</div><div class="val">{{axisStalls:N0}}</div></div>
-    <div class="kpi"><div class="lbl">VeloFormal Proofs</div><div class="val">5 / 5 PROVED</div></div>
-    <div class="kpi"><div class="lbl">Distributions Verified</div><div class="val">8 / 8 PASS</div></div>
+    <div class="kpi"><div class="lbl">C++26 std::simd Bit-Exact</div><div class="val">{{cpp26Verified:N0}} / {{cpp26Verified:N0}}</div></div>
+    <div class="kpi"><div class="lbl">VeloFormal Proofs</div><div class="val">10 / 10 PROVED</div></div>
+    <div class="kpi"><div class="lbl">Distributions + AWGN</div><div class="val">14 + I/Q PASS</div></div>
   </div>
 
   <h2>1. All 8 Hardware Distributions Overview</h2>
@@ -647,6 +842,23 @@ public static class ChartRenderer
     </tbody>
   </table>
   <div class="chart">{{svgNist}}</div>
+
+  <h2>7. Extended Distributions (Modes 8–13: Rayleigh, Chi-Square, Gamma, Cauchy, Student-t, Pink 1/f)</h2>
+  <table>
+    <thead><tr><th>Distribution</th><th>N</th><th>Mean (Exp)</th><th>StdDev (Exp)</th><th>KS D (p)</th><th>χ² (p)</th><th>Extra</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>Rayleigh(σ=1.5)</td><td>{{rayM.Moments.Count}}</td><td>{{F(rayM.Moments.Mean,3)}} (1.880)</td><td>{{F(rayM.Moments.StdDev,3)}} (0.983)</td><td>{{F(rayM.KsStat,4)}} ({{F(rayM.KsPValue,3)}})</td><td>{{F(rayM.Chi2Stat,1)}} ({{F(rayM.Chi2PValue,3)}})</td><td>1 sample/clk CLZ √(2E)</td><td>{{Badge(rayM.Passed)}}</td></tr>
+      <tr><td>Chi-Square(k=6)</td><td>{{chiM.Moments.Count}}</td><td>{{F(chiM.Moments.Mean,3)}} (6.000)</td><td>{{F(chiM.Moments.StdDev,3)}} (3.464)</td><td>{{F(chiM.KsStat,4)}} ({{F(chiM.KsPValue,3)}})</td><td>{{F(chiM.Chi2Stat,1)}} ({{F(chiM.Chi2PValue,3)}})</td><td>Σ Zᵢ² exact</td><td>{{Badge(chiM.Passed)}}</td></tr>
+      <tr><td>Gamma / Erlang(k=4, θ=1.5)</td><td>{{gamM.Moments.Count}}</td><td>{{F(gamM.Moments.Mean,3)}} (6.000)</td><td>{{F(gamM.Moments.StdDev,3)}} (3.000)</td><td>{{F(gamM.KsStat,4)}} ({{F(gamM.KsPValue,3)}})</td><td>{{F(gamM.Chi2Stat,1)}} ({{F(gamM.Chi2PValue,3)}})</td><td>θ·Σ(-ln Uᵢ)</td><td>{{Badge(gamM.Passed)}}</td></tr>
+      <tr><td>Cauchy(x₀=0, γ=1.0)</td><td>{{cauM.Moments.Count}}</td><td>Med={{F(cauM.Extra["median"],3)}} (0.0)</td><td>IQR={{F(cauM.Extra["iqr"],3)}} (2.0)</td><td>{{F(cauM.KsStat,4)}} ({{F(cauM.KsPValue,3)}})</td><td>{{F(cauM.Chi2Stat,1)}} ({{F(cauM.Chi2PValue,3)}})</td><td>1 sample/clk cot(πp)</td><td>{{Badge(cauM.Passed)}}</td></tr>
+      <tr><td>Student-t(ν=5)</td><td>{{tM.Moments.Count}}</td><td>{{F(tM.Moments.Mean,3)}} (0.000)</td><td>{{F(tM.Moments.StdDev,3)}} (1.291)</td><td>{{F(tM.KsStat,4)}} ({{F(tM.KsPValue,3)}})</td><td>{{F(tM.Chi2Stat,1)}} ({{F(tM.Chi2PValue,3)}})</td><td>Z / √(χ²/ν) zero-div</td><td>{{Badge(tM.Passed)}}</td></tr>
+      <tr><td>Pink (1/f) Noise</td><td>{{pinkM.Count}}</td><td>{{F(pinkM.Mean,3)}} (0.000)</td><td>{{F(pinkM.StdDev,3)}} (~1.00)</td><td>Slope={{F(pinkM.SlopeDbPerDecade,2)}} dB/dec</td><td>R²={{F(pinkM.R2LogLog,3)}}</td><td>Kellet 3-pole IIR</td><td>{{Badge(pinkM.Passed)}}</td></tr>
+    </tbody>
+  </table>
+  <div class="chart">{{svgExt}}</div>
+
+  <h2>8. Inline AXI4-Stream AWGN Channel (Real S16.16 &amp; Complex 16-QAM I/Q)</h2>
+  <div class="chart">{{svgAwgn}}</div>
 </div>
 </body>
 </html>

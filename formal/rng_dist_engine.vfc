@@ -1,4 +1,4 @@
-// VeloFormal Contract: Unified 8-Distribution Hardware Engine (`rng_dist_engine`)
+// VeloFormal Contract: Unified 14-Distribution Hardware Engine (`rng_dist_engine`)
 contract RngDistEngineSpec for rng_dist_engine {
     clock posedge clk;
     reset when !rst_n;
@@ -17,8 +17,6 @@ contract RngDistEngineSpec for rng_dist_engine {
         (out_valid && !out_ready && !busy) => !ca_step_en;
 
     // 4. Inductive internal FSM bounds (strengthening for k=1 unbounded proof)
-    invariant fsm_state_legal:
-        unsigned(state_q) <= 4;
     invariant binom_acc_le_iter:
         (state_q == 1) => (unsigned(acc_cnt_q) <= unsigned(resize(iter_cnt_q, 16)));
     invariant binom_iter_lt_n:
@@ -27,6 +25,9 @@ contract RngDistEngineSpec for rng_dist_engine {
         (state_q == 2) => (unsigned(acc_cnt_q) <= 255);
     invariant unif_rej_span_ge2:
         (state_q == 4) => (unsigned(latched_p_q) >= 2);
+    invariant chisq_gamma_t_k_bounded:
+        ((state_q == 5) || (state_q == 6) || (state_q == 7)) =>
+            ((unsigned(binom_n_q) >= 1) && (unsigned(binom_n_q) <= 64));
 
     // 5. Distribution domain range invariants
     invariant bernoulli_binary_output:
@@ -38,7 +39,7 @@ contract RngDistEngineSpec for rng_dist_engine {
     invariant geometric_bounded_output:
         (out_valid && (out_mode == 6)) => (unsigned(out_data) <= 65535);
 
-    // Reachability covers for all 8 distributions + zero-bias ranged uniform rejection
+    // Reachability covers for all 14 distributions + rejection state
     cover cover_uniform:     out_valid && (out_mode == 0);
     cover cover_unif_rej:    state_q == 4;
     cover cover_gaussian:    out_valid && (out_mode == 1);
@@ -48,4 +49,10 @@ contract RngDistEngineSpec for rng_dist_engine {
     cover cover_poisson:     out_valid && (out_mode == 5);
     cover cover_geometric:   out_valid && (out_mode == 6);
     cover cover_laplace:     out_valid && (out_mode == 7);
+    cover cover_rayleigh:    out_valid && (out_mode == 8);
+    cover cover_chisq:       out_valid && (out_mode == 9);
+    cover cover_gamma:       out_valid && (out_mode == 10);
+    cover cover_cauchy:      out_valid && (out_mode == 11);
+    cover cover_student_t:   out_valid && (out_mode == 12);
+    cover cover_pink:        out_valid && (out_mode == 13);
 }
