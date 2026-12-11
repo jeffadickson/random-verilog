@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>random-verilog v2.0 — Interactive Hardware PRNG &amp; AWGN Lab</title>
+<style>
+  :root {
+    --bg:#0b1120; --panel:#111827; --card:#1e293b; --border:#334155;
+    --text:#f8fafc; --muted:#94a3b8; --cyan:#38bdf8; --emerald:#34d399;
+    --rose:#fb7185; --amber:#fbbf24; --violet:#a78bfa; --pink:#f472b6;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:'Segoe UI',system-ui,-apple-system,sans-serif; }
+  header { padding:18px 26px; border-bottom:1px solid var(--border); background:linear-gradient(90deg,#0f172a,#172554); display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; }
+  header h1 { margin:0; font-size:20px; letter-spacing:-0.01em; }
+  header .sub { color:var(--muted); font-size:12.5px; margin-top:3px; }
+  .pill { display:inline-block; padding:3px 10px; border-radius:12px; font-size:11px; font-weight:700; background:#064e3b; color:var(--emerald); border:1px solid #10b981; margin-left:6px; }
+  .tabs { display:flex; gap:8px; padding:12px 26px; background:#0f172a; border-bottom:1px solid var(--border); flex-wrap:wrap; }
+  .tab { background:var(--card); color:var(--muted); border:1px solid var(--border); padding:9px 18px; border-radius:8px; cursor:pointer; font-weight:600; font-size:13px; transition:0.15s; }
+  .tab:hover { color:var(--text); border-color:var(--cyan); }
+  .tab.active { background:#0284c7; color:#fff; border-color:var(--cyan); box-shadow:0 0 18px rgba(56,189,248,0.28); }
+  main { max-width:1440px; margin:0 auto; padding:20px 26px 40px; }
+  .view { display:none; }
+  .view.active { display:block; }
+  .grid2 { display:grid; grid-template-columns:1.25fr 1fr; gap:18px; }
+  .grid3 { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+  @media (max-width:1050px) { .grid2, .grid3 { grid-template-columns:1fr; } }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:16px; box-shadow:0 8px 24px rgba(0,0,0,0.3); }
+  .card h2 { margin:0 0 4px; font-size:15px; color:var(--text); }
+  .card .hint { font-size:11.5px; color:var(--muted); margin-bottom:12px; }
+  .controls { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:14px; background:#0f172a; padding:12px 14px; border-radius:8px; border:1px solid var(--border); }
+  label { font-size:12px; color:var(--muted); display:flex; align-items:center; gap:6px; }
+  select, input[type=range], button { font-family:inherit; }
+  select { background:#1e293b; color:var(--text); border:1px solid var(--border); border-radius:6px; padding:5px 10px; font-size:12.5px; }
+  button.btn { background:#1e293b; color:var(--text); border:1px solid #475569; padding:6px 12px; border-radius:6px; cursor:pointer; font-size:12px; font-weight:600; transition:0.15s; }
+  button.btn:hover { border-color:var(--cyan); color:var(--cyan); }
+  button.btn.primary { background:#0284c7; border-color:var(--cyan); color:#fff; }
+  button.btn.danger { background:#7f1d1d; border-color:#ef4444; color:#fecaca; }
+  button.btn.audio-on { background:#065f46; border-color:#10b981; color:#a7f3d0; }
+  canvas { width:100%; display:block; border-radius:6px; background:#0b1120; border:1px solid #334155; }
+  .metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; margin-top:12px; }
+  .m-box { background:#0f172a; border:1px solid var(--border); border-radius:7px; padding:9px 11px; }
+  .m-box .k { font-size:10.5px; color:var(--muted); text-transform:uppercase; letter-spacing:0.04em; }
+  .m-box .v { font-size:16px; font-weight:700; color:var(--text); margin-top:2px; font-variant-numeric:tabular-nums; }
+  .mono { font-family:Consolas,'Cascadia Code',monospace; font-size:12px; color:var(--cyan); }
+  .banner { margin-top:10px; padding:8px 12px; border-radius:6px; font-size:12px; display:none; }
+  .banner.warn { display:block; background:#78350f; border:1px solid #f59e0b; color:#fde68a; }
+  .banner.ok { display:block; background:#064e3b; border:1px solid #10b981; color:#a7f3d0; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>random-verilog v2.0 — Interactive Hardware PRNG &amp; AWGN Lab</h1>
+    <div class="sub">Live 64-bit Maximal-Length Rule 90/150 CA · 14 Hardware Distributions · Dual-CA I/Q AWGN Wireless Channel · Bit-True to RTL &amp; C++26 std::simd</div>
+  </div>
+  <div>
+    <span class="pill">10/10 VeloFormal PROVED</span>
+    <span class="pill">100% C++26 Bit-Exact</span>
+    <span class="pill">11/11 NIST SP 800-22</span>
+  </div>
+</header>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('ca', this)">1. Rule 90/150 CA Visualizer</button>
+  <button class="tab" onclick="switchTab('dist', this)">2. 14-Distribution &amp; Audio Lab</button>
+  <button class="tab" onclick="switchTab('awgn', this)">3. Live Wireless AWGN Channel (SDR)</button>
+</div>
+
+<main>
+  <!-- ======================= TAB 1: RULE 90/150 CA ======================= -->
+  <section id="tab-ca" class="view active">
+    <div class="controls">
+      <label>Readout Mode:
+        <select id="ca-mode" onchange="resetCaPhase()">
+          <option value="whiten" selected>4-Step Leapfrog + ARX Whitened (Default)</option>
+          <option value="leap4">4-Step Leapfrog Site-Spaced (Raw)</option>
+          <option value="raw1">1-Step Contiguous [31:0] (Shows Shift Lattice!)</option>
+        </select>
+      </label>
+      <label><input type="checkbox" id="ca-warmup" checked/> 18-Cycle Warmup (72 CA Steps)</label>
+      <button class="btn primary" onclick="seedCa(0xCAFEBABEDEADBEEFn)">Default Seed</button>
+      <button class="btn" onclick="seedCa(1n)">Weak Seed 64'h1 (Watch Light-Cone!)</button>
+      <button class="btn danger" onclick="seedCa(0n)">Try Illegal Seed 0x0 (Lockup Guard)</button>
+      <button class="btn" id="ca-pause-btn" onclick="toggleCaPause()">Pause</button>
+    </div>
+    <div id="ca-banner" class="banner"></div>
+
+    <div class="grid2">
+      <div class="card">
+        <h2>64-Cell Rule 90 / Rule 150 Space-Time Waterfall</h2>
+        <div class="hint">Mask = <span class="mono">64'h4797_B2C9_5720_7246</span> (30 Rule-150 cells, Period = 2⁶⁴ − 1) · Each row = 1 clock cycle (bits 63..0)</div>
+        <canvas id="ca-waterfall" width="760" height="400"></canvas>
+        <div class="metrics">
+          <div class="m-box"><div class="k">CA State (Hex)</div><div class="v mono" id="ca-hex" style="font-size:12.5px">0x...</div></div>
+          <div class="m-box"><div class="k">Lattice Popcount</div><div class="v" id="ca-pop">32 / 64</div></div>
+          <div class="m-box"><div class="k">STATUS.ZERO_CLAMP</div><div class="v" id="ca-clamp">0</div></div>
+          <div class="m-box"><div class="k">STATUS.CA_NONZERO</div><div class="v" style="color:var(--emerald)">1 (PROVED)</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Lag-1 Phase Space (uₜ vs uₜ₊₁) &amp; Live 2D Serial χ²</h2>
+        <div class="hint">Switch to <b>1-Step Contiguous</b> to watch diagonal lattice bands appear instantly; switch to <b>4-Step + ARX</b> to watch them vanish!</div>
+        <canvas id="ca-scatter" width="520" height="400"></canvas>
+        <div class="metrics">
+          <div class="m-box"><div class="k">2D Serial χ²(63)</div><div class="v" id="ca-chi2">—</div></div>
+          <div class="m-box"><div class="k">Lag-1 ACF</div><div class="v" id="ca-r1">—</div></div>
+          <div class="m-box"><div class="k">Samples Plotted</div><div class="v" id="ca-n">0</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= TAB 2: 14 DISTRIBUTIONS ======================= -->
+  <section id="tab-dist" class="view">
+    <div class="controls">
+      <label>Distribution (DIST_MODE):
+        <select id="dist-select" onchange="onDistChange()">
+          <option value="0">0. Uniform U(0, 1)</option>
+          <option value="1" selected>1. Gaussian AWGN N(μ, σ²)</option>
+          <option value="2">2. Exponential Exp(λ)</option>
+          <option value="3">3. Bernoulli(p)</option>
+          <option value="4">4. Binomial(n, p)</option>
+          <option value="5">5. Poisson(λ)</option>
+          <option value="6">6. Geometric(p)</option>
+          <option value="7">7. Laplace(μ, b)</option>
+          <option value="8">8. Rayleigh(σ)</option>
+          <option value="9">9. Chi-Square(k)</option>
+          <option value="10">10. Gamma / Erlang(k, θ)</option>
+          <option value="11">11. Cauchy(x₀, γ)</option>
+          <option value="12">12. Student-t(ν)</option>
+          <option value="13">13. Pink (1/f) Noise — Kellet 3-Pole IIR</option>
+        </select>
+      </label>
+      <label id="pa-wrap"><span id="pa-lbl">PARAM_A</span>: <input type="range" id="pa-slider" min="-5" max="5" step="0.1" value="0" oninput="onParamSlide()"/> <span class="mono" id="pa-val">0.0</span></label>
+      <label id="pb-wrap"><span id="pb-lbl">PARAM_B</span>: <input type="range" id="pb-slider" min="0.2" max="4" step="0.1" value="1" oninput="onParamSlide()"/> <span class="mono" id="pb-val">1.0</span></label>
+      <button class="btn primary" onclick="clearDistSamples()">Clear &amp; Resample</button>
+      <button class="btn" id="audio-btn" onclick="toggleNoiseAudio()">🔊 Listen (White / Pink Audio)</button>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h2 id="dist-title">1. Gaussian AWGN N(0, 1²)</h2>
+        <div class="hint" id="dist-desc">Live streaming histogram from bit-true Rule 90/150 CA + 512-entry CLZ Inverse-CDF vs exact analytical curve</div>
+        <canvas id="dist-hist" width="760" height="390"></canvas>
+        <div class="metrics">
+          <div class="m-box"><div class="k">Samples (N)</div><div class="v" id="dm-n">0</div></div>
+          <div class="m-box"><div class="k">Sample Mean</div><div class="v" id="dm-mean">—</div></div>
+          <div class="m-box"><div class="k">Sample StdDev</div><div class="v" id="dm-std">—</div></div>
+          <div class="m-box"><div class="k">Skewness</div><div class="v" id="dm-skew">—</div></div>
+          <div class="m-box"><div class="k">Excess Kurtosis</div><div class="v" id="dm-kurt">—</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Live Time-Domain Waveform &amp; Power Spectrum (FFT)</h2>
+        <div class="hint">Switch between <b>Gaussian AWGN (Mode 1 — Flat White PSD)</b> and <b>Pink 1/f Noise (Mode 13 — −10 dB/dec Slope)</b> to see &amp; hear the spectrum change!</div>
+        <canvas id="dist-wave" width="520" height="185" style="margin-bottom:12px"></canvas>
+        <canvas id="dist-psd" width="520" height="193"></canvas>
+        <div class="metrics">
+          <div class="m-box"><div class="k">Spectral Slope</div><div class="v" id="dm-slope">—</div></div>
+          <div class="m-box"><div class="k">Min / Max</div><div class="v" id="dm-minmax" style="font-size:13px">—</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= TAB 3: LIVE AWGN SDR CHANNEL ======================= -->
+  <section id="tab-awgn" class="view">
+    <div class="controls">
+      <label>Modulation:
+        <select id="sdr-mod" onchange="resetSdrStats()">
+          <option value="4">QPSK (M=4)</option>
+          <option value="16" selected>16-QAM (M=16)</option>
+          <option value="64">64-QAM (M=64)</option>
+        </select>
+      </label>
+      <label>Channel SNR (Es/N0): <input type="range" id="sdr-snr" min="0" max="26" step="0.5" value="15" oninput="onSdrSlide()"/> <span class="mono" id="sdr-snr-val">15.0 dB</span></label>
+      <label><input type="checkbox" id="sdr-enable" checked onchange="resetSdrStats()"/> CTRL.NOISE_EN (Uncheck = Bit-Exact Bypass)</label>
+      <button class="btn primary" onclick="resetSdrStats()">Reset Counters</button>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h2>Live Complex I/Q Constellation (Dual CA-90/150 AWGN Channel)</h2>
+        <div class="hint">Mirrors <span class="mono">rtl/rng_awgn_channel.sv</span> (`IQ_MODE = 1`) · Yellow rings = ideal TX symbols · Cyan = correct RX · Red = symbol errors</div>
+        <canvas id="sdr-const" width="620" height="440"></canvas>
+      </div>
+
+      <div class="card">
+        <h2>Real-Time Link Telemetry &amp; I/Q Noise Residual</h2>
+        <div class="hint">Drag the SNR slider to watch constellation clusters tighten/bloom and compare live hardware SER against exact theoretical erfc!</div>
+        <canvas id="sdr-res" width="520" height="270" style="margin-bottom:12px"></canvas>
+        <div class="metrics">
+          <div class="m-box"><div class="k">Measured SNR</div><div class="v" id="sdr-msnr">—</div></div>
+          <div class="m-box"><div class="k">RMS EVM</div><div class="v" id="sdr-evm">—</div></div>
+          <div class="m-box"><div class="k">Measured SER</div><div class="v" id="sdr-ser">—</div></div>
+          <div class="m-box"><div class="k">Exact Theory SER</div><div class="v" id="sdr-tser" style="color:var(--amber)">—</div></div>
+          <div class="m-box"><div class="k">I/Q Cross-Corr ρ</div><div class="v" id="sdr-rho">—</div></div>
+          <div class="m-box"><div class="k">Symbols RX</div><div class="v" id="sdr-cnt">0</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+// ============================================================================
+// Exact 64-bit Maximal-Length Rule 90 / Rule 150 LHCA Engine (BigInt)
+// Matches rtl/rng_ca90_150.sv bit-for-bit!
+// ============================================================================
+const MASK_I = 0x4797B2C957207246n;
+const MASK_Q = 0xA1F3AB06B5FB045Dn;
+const DEF_SEED_I = 0xCAFEBABEDEADBEEFn;
+const DEF_SEED_Q = 0x9E3779B97F4A7C15n;
+const MASK64 = 0xFFFFFFFFFFFFFFFFn;
+
+function caStepOnce(s, mask) {
+  return (((s << 1n) & MASK64) ^ (s >> 1n) ^ (s & mask)) & MASK64;
+}
+function caStepLeap(s, mask, leaps = 4) {
+  for (let i = 0; i < leaps; i++) s = caStepOnce(s, mask);
+  return s;
+}
+function compactEven(x) {
+  x = x & 0x5555555555555555n;
+  x = (x | (x >> 1n)) & 0x3333333333333333n;
+  x = (x | (x >> 2n)) & 0x0F0F0F0F0F0F0F0Fn;
+  x = (x | (x >> 4n)) & 0x00FF00FF00FF00FFn;
+  x = (x | (x >> 8n)) & 0x0000FFFF0000FFFFn;
+  x = (x | (x >> 16n)) & 0x00000000FFFFFFFFn;
+  return Number(x) >>> 0;
+}
+function rotr32(v, r) {
+  r &= 31;
+  return r === 0 ? (v >>> 0) : (((v >>> r) | (v << (32 - r))) >>> 0);
+}
+function caExtract(s, mode) {
+  if (mode === 'raw1') return Number(s & 0xFFFFFFFFn) >>> 0;
+  const e = compactEven(s);
+  if (mode === 'leap4') return e;
+  const o = compactEven(s >> 1n);
+  const r1 = ((o >>> 27) ^ (o & 31)) & 31;
+  const r2 = ((e >>> 27) ^ (e & 31)) & 31;
+  const a = (rotr32(e, r1) + o) >>> 0;
+  return rotr32((a ^ (a >>> 16)) >>> 0, r2);
+}
+
+class CaCore {
+  constructor(mask = MASK_I, defSeed = DEF_SEED_I) {
+    this.mask = mask; this.defSeed = defSeed;
+    this.state = defSeed; this.zeroClamped = false;
+  }
+  reseed(seed, warmup = true) {
+    if (seed === 0n) { this.state = this.defSeed; this.zeroClamped = true; }
+    else { this.state = seed & MASK64; this.zeroClamped = false; }
+    if (warmup) for (let i = 0; i < 18; i++) this.state = caStepLeap(this.state, this.mask, 4);
+  }
+  nextU32(mode = 'whiten') {
+    const out = caExtract(this.state, mode);
+    this.state = (mode === 'raw1') ? caStepOnce(this.state, this.mask) : caStepLeap(this.state, this.mask, 4);
+    return out;
+  }
+}
+
+// High-accuracy math helpers (erfc, exact Phi^-1 matching our 512-entry CLZ ROM)
+function erfc(x) {
+  const neg = x < 0;
+  const z = Math.abs(x);
+  const t = 1.0 / (1.0 + 0.5 * z);
+  const r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 +
+    t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 +
+    t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+  return neg ? 2.0 - r : r;
+}
+function normIcdfUpper(p) {
+  let lo = 0, hi = 8.0;
+  for (let i = 0; i < 42; i++) {
+    const mid = 0.5 * (lo + hi);
+    if (0.5 * erfc(mid / Math.SQRT2) > p) lo = mid; else hi = mid;
+  }
+  return 0.5 * (lo + hi);
+}
+// Build exact 512-entry CLZ Gaussian ROM once at page load (identical to rng_gauss_lut.sv!)
+const GAUSS_Y0 = new Uint32Array(512), GAUSS_DY = new Uint32Array(512);
+for (let lz = 0; lz < 32; lz++) {
+  for (let sub = 0; sub < 16; sub++) {
+    const p0 = ((16 + sub) * Math.pow(2, 27 - lz)) / Math.pow(2, 33);
+    const p1 = ((17 + sub) * Math.pow(2, 27 - lz)) / Math.pow(2, 33);
+    const y0 = Math.round(normIcdfUpper(p0) * 65536);
+    const y1 = Math.round(normIcdfUpper(p1) * 65536);
+    GAUSS_Y0[(lz << 4) | sub] = y0;
+    GAUSS_DY[(lz << 4) | sub] = Math.max(0, y0 - y1);
+  }
+}
+function hwGaussUnit(u32) {
+  const neg = (u32 >>> 31) !== 0;
+  const x32 = (((u32 & 0x7FFFFFFF) << 1) | 1) >>> 0;
+  const lz = Math.clz32(x32);
+  const norm = (x32 << lz) >>> 0;
+  const idx = (lz << 4) | ((norm >>> 27) & 0xF);
+  const frac = (norm >>> 15) & 0xFFF;
+  const mag = Math.max(0, GAUSS_Y0[idx] - (((GAUSS_DY[idx] * frac + 2048) >>> 12)));
+  return (neg ? -mag : mag) / 65536.0;
+}
+function hwUnitExp(u32) {
+  const u = (u32 === 0 ? 1 : u32) / 4294967296.0;
+  return -Math.log(u);
+}
+
+// ============================================================================
+// TAB SWITCHING
+// ============================================================================
+let activeTab = 'ca';
+function switchTab(id, btn) {
+  activeTab = id;
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  btn.classList.add('active');
+}
+
+// ============================================================================
+// TAB 1: RULE 90/150 CA VISUALIZER
+// ============================================================================
+const caVis = new CaCore(MASK_I, DEF_SEED_I);
+let caPaused = false;
+const caRows = [];
+const CA_MAX_ROWS = 96;
+let caScatterPts = [];
+let caLastU = null;
+let caGrid2D = new Int32Array(64);
+
+function showBanner(msg, cls) {
+  const b = document.getElementById('ca-banner');
+  b.textContent = msg;
+  b.className = 'banner ' + cls;
+}
+function resetCaPhase() {
+  caScatterPts = [];
+  caGrid2D.fill(0);
+  caLastU = null;
+}
+function seedCa(seedVal) {
+  const warmup = document.getElementById('ca-warmup').checked;
+  caVis.reseed(seedVal, warmup);
+  caRows.length = 0;
+  resetCaPhase();
+  if (seedVal === 0n) {
+    showBanner('ZERO-SEED LOCKUP GUARD TRIGGERED: seed_in == 0 clamped to DEFAULT_SEED (0xCAFEBABEDEADBEEF), STATUS.ZERO_SEED_CLAMPED = 1, CA_NONZERO = 1!', 'warn');
+  } else if (seedVal === 1n && !warmup) {
+    showBanner('Weak Seed 64\'h1 loaded WITHOUT warmup — watch the causal light-cone expand across the 64 cells!', 'warn');
+  } else if (seedVal === 1n && warmup) {
+    showBanner('Weak Seed 64\'h1 loaded WITH 18-cycle (72-step) light-cone warmup — full 64-bit lattice saturated immediately!', 'ok');
+  } else {
+    document.getElementById('ca-banner').className = 'banner';
+  }
+}
+function toggleCaPause() {
+  caPaused = !caPaused;
+  document.getElementById('ca-pause-btn').textContent = caPaused ? 'Resume' : 'Pause';
+}
+
+function tickCaTab() {
+  if (caPaused) return;
+  const mode = document.getElementById('ca-mode').value;
+  for (let k = 0; k < 2; k++) {
+    const st = caVis.state;
+    const u = caVis.nextU32(mode) / 4294967296.0;
+    caRows.push(st);
+    if (caRows.length > CA_MAX_ROWS) caRows.shift();
+    if (caLastU !== null) {
+      caScatterPts.push([caLastU, u]);
+      if (caScatterPts.length > 2500) caScatterPts.shift();
+      caGrid2D[Math.min(7, (caLastU * 8) | 0) * 8 + Math.min(7, (u * 8) | 0)]++;
+    }
+    caLastU = u;
+  }
+
+  // Draw Waterfall
+  const wf = document.getElementById('ca-waterfall');
+  const ctx = wf.getContext('2d');
+  ctx.fillStyle = '#0b1120';
+  ctx.fillRect(0, 0, wf.width, wf.height);
+  const cw = wf.width / 64, ch = wf.height / CA_MAX_ROWS;
+  for (let r = 0; r < caRows.length; r++) {
+    const s = caRows[r];
+    const y = r * ch;
+    const age = (r + 1) / caRows.length;
+    for (let bit = 0; bit < 64; bit++) {
+      if ((s >> BigInt(63 - bit)) & 1n) {
+        const is150 = Number((MASK_I >> BigInt(63 - bit)) & 1n);
+        ctx.fillStyle = is150 ? `rgba(56,189,248,${0.35 + 0.65 * age})` : `rgba(52,211,153,${0.35 + 0.65 * age})`;
+        ctx.fillRect(bit * cw + 0.5, y + 0.3, cw - 1, ch - 0.6);
+      }
+    }
+  }
+
+  // Update CA HUD
+  const cur = caVis.state;
+  let pop = 0;
+  for (let i = 0; i < 64; i++) if ((cur >> BigInt(i)) & 1n) pop++;
+  document.getElementById('ca-hex').textContent = '0x' + cur.toString(16).toUpperCase().padStart(16, '0');
+  document.getElementById('ca-pop').textContent = pop + ' / 64';
+  document.getElementById('ca-clamp').textContent = caVis.zeroClamped ? '1 (CLAMPED)' : '0';
+  document.getElementById('ca-clamp').style.color = caVis.zeroClamped ? '#fbbf24' : '#f8fafc';
+
+  // Draw 2D Scatter
+  const sc = document.getElementById('ca-scatter');
+  const sctx = sc.getContext('2d');
+  sctx.fillStyle = '#0b1120';
+  sctx.fillRect(0, 0, sc.width, sc.height);
+  const pad = 24, sw = sc.width - 2 * pad, sh = sc.height - 2 * pad;
+  sctx.strokeStyle = '#334155';
+  sctx.strokeRect(pad, pad, sw, sh);
+  sctx.fillStyle = mode === 'raw1' ? 'rgba(248,113,113,0.65)' : (mode === 'leap4' ? 'rgba(251,191,36,0.6)' : 'rgba(52,211,153,0.6)');
+  for (const [u0, u1] of caScatterPts) {
+    sctx.fillRect(pad + u0 * sw, pad + (1 - u1) * sh, 2.2, 2.2);
+  }
+  const nPairs = caGrid2D.reduce((a, b) => a + b, 0);
+  if (nPairs > 100) {
+    const exp = nPairs / 64;
+    let chi2 = 0;
+    for (let i = 0; i < 64; i++) chi2 += (caGrid2D[i] - exp) ** 2 / exp;
+    const el = document.getElementById('ca-chi2');
+    el.textContent = chi2.toFixed(1) + (chi2 > 110 ? ' (LATTICE!)' : ' (PASS)');
+    el.style.color = chi2 > 110 ? '#f87171' : '#34d399';
+  }
+  if (caScatterPts.length > 20) {
+    let m = 0; for (const p of caScatterPts) m += p[0]; m /= caScatterPts.length;
+    let num = 0, den = 0;
+    for (const p of caScatterPts) { num += (p[0] - m) * (p[1] - m); den += (p[0] - m) ** 2; }
+    document.getElementById('ca-r1').textContent = (num / (den || 1)).toFixed(4);
+  }
+  document.getElementById('ca-n').textContent = nPairs.toLocaleString();
+}
+
+// ============================================================================
+// TAB 2: 14-DISTRIBUTION PLAYGROUND + LIVE WEB AUDIO WHITE/PINK SYNTH
+// ============================================================================
+const DIST_META = {
+  0:  { name:'0. Uniform U(0, 1)', pa:null, pb:null, discrete:false, lo:0, hi:1, pdf:()=>1 },
+  1:  { name:'1. Gaussian AWGN N(μ, σ²)', pa:['μ',-4,4,0.2,0], pb:['σ',0.2,3,0.1,1], discrete:false, lo:-5, hi:5, pdf:(x,a,b)=>Math.exp(-0.5*((x-a)/b)**2)/(b*Math.sqrt(2*Math.PI)) },
+  2:  { name:'2. Exponential(mean=1/λ)', pa:['Mean 1/λ',0.3,3,0.1,1], pb:null, discrete:false, lo:0, hi:7, pdf:(x,a)=>x>=0?Math.exp(-x/a)/a:0 },
+  3:  { name:'3. Bernoulli(p)', pa:['p',0.05,0.95,0.05,0.3], pb:null, discrete:true, lo:0, hi:1, pmf:(k,a)=>k===1?a:(k===0?1-a:0) },
+  4:  { name:'4. Binomial(n, p)', pa:['p',0.1,0.9,0.05,0.4], pb:['n',4,30,1,20], discrete:true, lo:0, hi:24, pmf:(k,a,b)=>{ if(k<0||k>b)return 0; let c=1; for(let i=1;i<=k;i++) c=c*(b-i+1)/i; return c*Math.pow(a,k)*Math.pow(1-a,b-k); } },
+  5:  { name:'5. Poisson(λ)', pa:['λ',1,12,0.5,4.5], pb:null, discrete:true, lo:0, hi:18, pmf:(k,a)=>{ let f=1; for(let i=2;i<=k;i++) f*=i; return Math.exp(-a)*Math.pow(a,k)/f; } },
+  6:  { name:'6. Geometric(p)', pa:['p',0.1,0.7,0.05,0.25], pb:null, discrete:true, lo:0, hi:20, pmf:(k,a)=>Math.pow(1-a,k)*a },
+  7:  { name:'7. Laplace(μ, b)', pa:['μ',-3,3,0.2,0], pb:['b',0.3,2.5,0.1,1], discrete:false, lo:-6, hi:6, pdf:(x,a,b)=>(0.5/b)*Math.exp(-Math.abs(x-a)/b) },
+  8:  { name:'8. Rayleigh(σ)', pa:['σ',0.5,2.5,0.1,1.5], pb:null, discrete:false, lo:0, hi:6, pdf:(x,a)=>x>=0?(x/(a*a))*Math.exp(-x*x/(2*a*a)):0 },
+  9:  { name:'9. Chi-Square(k)', pa:['k (dof)',2,14,1,6], pb:null, discrete:false, lo:0, hi:22, pdf:(x,a)=>{ if(x<=0)return 0; const k2=a/2; return Math.exp((k2-1)*Math.log(x)-x/2-k2*Math.log(2)-logGamma(k2)); } },
+  10: { name:'10. Gamma / Erlang(k, θ)', pa:['k',1,10,1,4], pb:['θ',0.5,2.5,0.1,1.5], discrete:false, lo:0, hi:20, pdf:(x,a,b)=>x<=0?0:Math.exp((a-1)*Math.log(x)-x/b-a*Math.log(b)-logGamma(a)) },
+  11: { name:'11. Cauchy(x₀, γ)', pa:['x₀',-3,3,0.2,0], pb:['γ',0.3,2.5,0.1,1], discrete:false, lo:-8, hi:8, pdf:(x,a,b)=>1/(Math.PI*b*(1+((x-a)/b)**2)) },
+  12: { name:'12. Student-t(ν)', pa:['ν (dof)',2,15,1,5], pb:null, discrete:false, lo:-6, hi:6, pdf:(x,a)=>Math.exp(logGamma((a+1)/2)-0.5*Math.log(a*Math.PI)-logGamma(a/2)-((a+1)/2)*Math.log(1+x*x/a)) },
+  13: { name:'13. Pink (1/f) Noise — Kellet 3-Pole IIR', pa:['Gain',0.3,2.5,0.1,1], pb:['Offset',-2,2,0.2,0], discrete:false, lo:-4.5, hi:4.5, pdf:(x,a,b)=>Math.exp(-0.5*((x-b)/a)**2)/(a*Math.sqrt(2*Math.PI)) },
+};
+function logGamma(z) {
+  const p=[0.99999999999980993,676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
+  if (z < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * z)) - logGamma(1 - z);
+  z -= 1; let x = p[0]; for (let i = 1; i < p.length; i++) x += p[i] / (z + i);
+  const t = z + 7.5; return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(x);
+}
+
+const distCa = new CaCore(MASK_I, 0xF0E1D2C3B4A59687n);
+let pinkB0 = 0, pinkB1 = 0, pinkB2 = 0;
+let distSamples = [];
+const DIST_CAP = 12000;
+
+function sampleDist(mode, pa, pb) {
+  switch (mode) {
+    case 0: return distCa.nextU32() / 4294967296.0;
+    case 1: return pa + pb * hwGaussUnit(distCa.nextU32());
+    case 2: return pa * hwUnitExp(distCa.nextU32());
+    case 3: return (distCa.nextU32() / 4294967296.0 < pa) ? 1 : 0;
+    case 4: { let c = 0; for (let i = 0; i < Math.round(pb); i++) if (distCa.nextU32() / 4294967296.0 < pa) c++; return c; }
+    case 5: { let s = 0, k = 0; while (k < 255) { s += hwUnitExp(distCa.nextU32()); if (s > pa) return k; k++; } return k; }
+    case 6: { let k = 0; while (k < 200) { if (distCa.nextU32() / 4294967296.0 < pa) return k; k++; } return k; }
+    case 7: { const u = distCa.nextU32(); const neg = (u >>> 31) !== 0; const e = hwUnitExp(((u & 0x7FFFFFFF) << 1) | 1); return pa + (neg ? -pb * e : pb * e); }
+    case 8: return pa * Math.sqrt(2 * hwUnitExp(distCa.nextU32()));
+    case 9: { let s = 0; for (let i = 0; i < Math.round(pa); i++) { const z = hwGaussUnit(distCa.nextU32()); s += z * z; } return s; }
+    case 10: { let s = 0; for (let i = 0; i < Math.round(pa); i++) s += hwUnitExp(distCa.nextU32()); return pb * s; }
+    case 11: { const u = distCa.nextU32(); const neg = (u >>> 31) !== 0; const p = ((((u & 0x7FFFFFFF) << 1) | 1) >>> 0) / Math.pow(2, 33); return pa + (neg ? -1 : 1) * pb / Math.tan(Math.PI * p); }
+    case 12: { const nu = Math.round(pa); const z = hwGaussUnit(distCa.nextU32()); let c = 0; for (let i = 0; i < nu; i++) { const zi = hwGaussUnit(distCa.nextU32()); c += zi * zi; } return z / Math.sqrt(Math.max(1e-6, c / nu)); }
+    case 13: {
+      const w = hwGaussUnit(distCa.nextU32());
+      pinkB0 = 0.99765 * pinkB0 + 0.0990460 * w;
+      pinkB1 = 0.96300 * pinkB1 + 0.2965164 * w;
+      pinkB2 = 0.57000 * pinkB2 + 1.0526913 * w;
+      const y = (pinkB0 + pinkB1 + pinkB2 + 0.1848 * w) / 2.9557;
+      return pb + pa * y;
+    }
+  }
+  return 0;
+}
+
+function onDistChange() {
+  const m = Number(document.getElementById('dist-select').value);
+  const meta = DIST_META[m];
+  document.getElementById('dist-title').textContent = meta.name;
+  const setup = (spec, wrapId, lblId, slId, valId) => {
+    const w = document.getElementById(wrapId);
+    if (!spec) { w.style.display = 'none'; return; }
+    w.style.display = 'flex';
+    document.getElementById(lblId).textContent = spec[0];
+    const sl = document.getElementById(slId);
+    sl.min = spec[1]; sl.max = spec[2]; sl.step = spec[3]; sl.value = spec[4];
+    document.getElementById(valId).textContent = spec[4];
+  };
+  setup(meta.pa, 'pa-wrap', 'pa-lbl', 'pa-slider', 'pa-val');
+  setup(meta.pb, 'pb-wrap', 'pb-lbl', 'pb-slider', 'pb-val');
+  clearDistSamples();
+}
+function onParamSlide() {
+  document.getElementById('pa-val').textContent = document.getElementById('pa-slider').value;
+  document.getElementById('pb-val').textContent = document.getElementById('pb-slider').value;
+  clearDistSamples();
+}
+function clearDistSamples() {
+  distSamples = [];
+  pinkB0 = pinkB1 = pinkB2 = 0;
+}
+
+function tickDistTab() {
+  const m = Number(document.getElementById('dist-select').value);
+  const meta = DIST_META[m];
+  const pa = Number(document.getElementById('pa-slider').value);
+  const pb = Number(document.getElementById('pb-slider').value);
+  const batch = distSamples.length < 2000 ? 180 : 90;
+  for (let i = 0; i < batch; i++) {
+    distSamples.push(sampleDist(m, pa, pb));
+    if (distSamples.length > DIST_CAP) distSamples.shift();
+  }
+
+  // Moments
+  const n = distSamples.length;
+  let mean = 0, mn = Infinity, mx = -Infinity;
+  for (const v of distSamples) { mean += v; if (v < mn) mn = v; if (v > mx) mx = v; }
+  mean /= n;
+  let m2 = 0, m3 = 0, m4 = 0;
+  for (const v of distSamples) { const d = v - mean, d2 = d * d; m2 += d2; m3 += d2 * d; m4 += d2 * d2; }
+  const std = Math.sqrt(m2 / Math.max(1, n - 1));
+  const skew = (m3 / n) / Math.pow(Math.max(1e-12, m2 / n), 1.5);
+  const ekurt = (m4 / n) / Math.pow(Math.max(1e-12, m2 / n), 2) - 3;
+  document.getElementById('dm-n').textContent = n.toLocaleString();
+  document.getElementById('dm-mean').textContent = mean.toFixed(3);
+  document.getElementById('dm-std').textContent = std.toFixed(3);
+  document.getElementById('dm-skew').textContent = skew.toFixed(3);
+  document.getElementById('dm-kurt').textContent = ekurt.toFixed(3);
+  document.getElementById('dm-minmax').textContent = mn.toFixed(2) + ' / ' + mx.toFixed(2);
+
+  // Draw Histogram / PMF
+  const hc = document.getElementById('dist-hist');
+  const ctx = hc.getContext('2d');
+  ctx.fillStyle = '#0b1120'; ctx.fillRect(0, 0, hc.width, hc.height);
+  const padL = 48, padR = 20, padT = 18, padB = 30;
+  const pw = hc.width - padL - padR, ph = hc.height - padT - padB;
+
+  if (meta.discrete) {
+    const hi = m === 4 ? Math.round(pb) : meta.hi;
+    const cnts = new Int32Array(hi + 1);
+    for (const v of distSamples) { const k = Math.round(v); if (k >= 0 && k <= hi) cnts[k]++; }
+    let yMax = 0;
+    const emp = [], theo = [];
+    for (let k = 0; k <= hi; k++) {
+      emp[k] = cnts[k] / n;
+      theo[k] = meta.pmf(k, pa, pb);
+      yMax = Math.max(yMax, emp[k], theo[k]);
+    }
+    yMax *= 1.15 || 1;
+    const slot = pw / (hi + 1), bw = Math.max(4, slot * 0.65);
+    for (let k = 0; k <= hi; k++) {
+      const cx = padL + (k + 0.5) * slot;
+      const bh = (emp[k] / yMax) * ph;
+      ctx.fillStyle = 'rgba(167,139,250,0.75)';
+      ctx.fillRect(cx - bw / 2, padT + ph - bh, bw, bh);
+      const ty = padT + ph - (theo[k] / yMax) * ph;
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath(); ctx.arc(cx, ty, 4, 0, Math.PI * 2); ctx.fill();
+      if (hi <= 12 || k % 2 === 0) {
+        ctx.fillStyle = '#94a3b8'; ctx.font = '11px Segoe UI'; ctx.textAlign = 'center';
+        ctx.fillText(String(k), cx, padT + ph + 16);
+      }
+    }
+  } else {
+    let lo = meta.lo, hi = meta.hi;
+    if (m === 1 || m === 7) { lo = pa - 4.5 * pb; hi = pa + 4.5 * pb; }
+    const bins = 44, bw = (hi - lo) / bins;
+    const cnts = new Int32Array(bins);
+    for (const v of distSamples) if (v >= lo && v < hi) cnts[Math.min(bins - 1, ((v - lo) / bw) | 0)]++;
+    let yMax = 0;
+    const dens = [];
+    for (let i = 0; i < bins; i++) { dens[i] = cnts[i] / (n * bw); if (dens[i] > yMax) yMax = dens[i]; }
+    for (let i = 0; i <= 120; i++) {
+      const xv = lo + (hi - lo) * i / 120;
+      const pv = meta.pdf(xv, pa, pb);
+      if (pv > yMax && pv < 20) yMax = pv;
+    }
+    yMax *= 1.12 || 1;
+    const sw = pw / bins;
+    ctx.fillStyle = 'rgba(56,189,248,0.65)';
+    for (let i = 0; i < bins; i++) {
+      const bh = (dens[i] / yMax) * ph;
+      ctx.fillRect(padL + i * sw + 0.5, padT + ph - bh, Math.max(1, sw - 1), bh);
+    }
+    ctx.strokeStyle = '#fb7185'; ctx.lineWidth = 2.4; ctx.beginPath();
+    for (let i = 0; i <= 160; i++) {
+      const xv = lo + (hi - lo) * i / 160;
+      const sx = padL + (i / 160) * pw;
+      const sy = padT + ph - Math.min(1, meta.pdf(xv, pa, pb) / yMax) * ph;
+      if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+    }
+    ctx.stroke();
+    ctx.fillStyle = '#94a3b8'; ctx.font = '11px Segoe UI'; ctx.textAlign = 'center';
+    for (let t = 0; t <= 4; t++) ctx.fillText((lo + (hi - lo) * t / 4).toFixed(1), padL + pw * t / 4, padT + ph + 16);
+  }
+  ctx.strokeStyle = '#475569'; ctx.lineWidth = 1;
+  ctx.strokeRect(padL, padT, pw, ph);
+
+  // Draw Time-Domain Waveform (last 200 samples)
+  const wc = document.getElementById('dist-wave');
+  const wctx = wc.getContext('2d');
+  wctx.fillStyle = '#0b1120'; wctx.fillRect(0, 0, wc.width, wc.height);
+  const wlen = Math.min(200, n);
+  const slice = distSamples.slice(n - wlen);
+  const wLo = mean - 3.5 * Math.max(0.2, std), wHi = mean + 3.5 * Math.max(0.2, std);
+  wctx.strokeStyle = m === 13 ? '#f472b6' : '#34d399'; wctx.lineWidth = 1.6; wctx.beginPath();
+  for (let i = 0; i < wlen; i++) {
+    const sx = 12 + (i / Math.max(1, wlen - 1)) * (wc.width - 24);
+    const sy = 12 + (1 - Math.max(0, Math.min(1, (slice[i] - wLo) / (wHi - wLo)))) * (wc.height - 24);
+    if (i === 0) wctx.moveTo(sx, sy); else wctx.lineTo(sx, sy);
+  }
+  wctx.stroke();
+
+  // Draw Welch-like Log-Log PSD (128-pt DFT averaged over last 1024 samples)
+  const pc = document.getElementById('dist-psd');
+  const pctx = pc.getContext('2d');
+  pctx.fillStyle = '#0b1120'; pctx.fillRect(0, 0, pc.width, pc.height);
+  if (n >= 256) {
+    const F = 128, half = 64;
+    const psd = new Float64Array(half);
+    const segs = Math.min(12, Math.floor(n / 64) - 1);
+    for (let s = 0; s < segs; s++) {
+      const base = n - F - s * 64;
+      for (let k = 1; k < half; k++) {
+        let re = 0, im = 0, w = -2 * Math.PI * k / F;
+        for (let j = 0; j < F; j++) {
+          const val = (distSamples[base + j] - mean) * (0.5 - 0.5 * Math.cos(2 * Math.PI * j / (F - 1)));
+          re += val * Math.cos(w * j); im += val * Math.sin(w * j);
+        }
+        psd[k] += (re * re + im * im) / (F * segs);
+      }
+    }
+    const db = [], lf = [];
+    for (let k = 1; k < half; k++) { lf.push(Math.log10(k / F)); db.push(10 * Math.log10(Math.max(1e-9, psd[k]))); }
+    // Regression slope
+    let mxF = 0, myD = 0;
+    for (let i = 0; i < lf.length; i++) { mxF += lf[i]; myD += db[i]; }
+    mxF /= lf.length; myD /= db.length;
+    let sxx = 0, sxy = 0;
+    for (let i = 0; i < lf.length; i++) { sxx += (lf[i] - mxF) ** 2; sxy += (lf[i] - mxF) * (db[i] - myD); }
+    const slope = sxy / (sxx || 1);
+    document.getElementById('dm-slope').textContent = slope.toFixed(1) + ' dB/dec';
+
+    const dbLo = myD - 18, dbHi = myD + 18;
+    const xLo = lf[0], xHi = lf[lf.length - 1];
+    pctx.strokeStyle = '#38bdf8'; pctx.lineWidth = 1.8; pctx.beginPath();
+    for (let i = 0; i < lf.length; i++) {
+      const sx = 24 + ((lf[i] - xLo) / (xHi - xLo)) * (pc.width - 40);
+      const sy = 14 + (1 - Math.max(0, Math.min(1, (db[i] - dbLo) / (dbHi - dbLo)))) * (pc.height - 28);
+      if (i === 0) pctx.moveTo(sx, sy); else pctx.lineTo(sx, sy);
+    }
+    pctx.stroke();
+    pctx.fillStyle = '#94a3b8'; pctx.font = '10.5px Segoe UI';
+    pctx.fillText('Log-Log PSD (dB vs freq) · Slope = ' + slope.toFixed(1) + ' dB/dec', 28, 16);
+  }
+}
+
+// Live Web Audio Synthesizer (White Gaussian vs Kellet 3-Pole Pink Noise!)
+let audioCtx = null, audioNode = null, audioOn = false;
+function toggleNoiseAudio() {
+  const btn = document.getElementById('audio-btn');
+  if (audioOn) {
+    if (audioNode) audioNode.disconnect();
+    if (audioCtx) audioCtx.close();
+    audioCtx = null; audioNode = null; audioOn = false;
+    btn.className = 'btn'; btn.textContent = '🔊 Listen (White / Pink Audio)';
+    return;
+  }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  audioCtx = new AC();
+  audioNode = audioCtx.createScriptProcessor(2048, 0, 1);
+  const aCa = new CaCore(MASK_I, 0x123456789ABCDEF0n);
+  let ab0 = 0, ab1 = 0, ab2 = 0;
+  audioNode.onaudioprocess = (ev) => {
+    const out = ev.outputBuffer.getChannelData(0);
+    const isPink = Number(document.getElementById('dist-select').value) === 13;
+    for (let i = 0; i < out.length; i++) {
+      const w = hwGaussUnit(aCa.nextU32());
+      if (isPink) {
+        ab0 = 0.99765 * ab0 + 0.0990460 * w;
+        ab1 = 0.96300 * ab1 + 0.2965164 * w;
+        ab2 = 0.57000 * ab2 + 1.0526913 * w;
+        out[i] = Math.max(-0.5, Math.min(0.5, ((ab0 + ab1 + ab2 + 0.1848 * w) / 2.9557) * 0.12));
+      } else {
+        out[i] = Math.max(-0.5, Math.min(0.5, w * 0.08));
+      }
+    }
+  };
+  audioNode.connect(audioCtx.destination);
+  audioOn = true;
+  btn.className = 'btn audio-on'; btn.textContent = '🔇 Stop Audio';
+}
+
+// ============================================================================
+// TAB 3: LIVE WIRELESS AWGN CHANNEL (BPSK/QPSK/16-QAM/64-QAM)
+// ============================================================================
+const sdrCaI = new CaCore(MASK_I, DEF_SEED_I);
+const sdrCaQ = new CaCore(MASK_Q, DEF_SEED_Q);
+let sdrPts = [], sdrResPts = [];
+let sdrSigPow = 0, sdrErrPow = 0, sdrSyms = 0, sdrErrs = 0;
+let sdrSumI = 0, sdrSumQ = 0, sdrSumI2 = 0, sdrSumQ2 = 0, sdrSumIQ = 0;
+
+function onSdrSlide() {
+  document.getElementById('sdr-snr-val').textContent = Number(document.getElementById('sdr-snr').value).toFixed(1) + ' dB';
+  resetSdrStats();
+}
+function resetSdrStats() {
+  sdrPts = []; sdrResPts = [];
+  sdrSigPow = sdrErrPow = sdrSyms = sdrErrs = 0;
+  sdrSumI = sdrSumQ = sdrSumI2 = sdrSumQ2 = sdrSumIQ = 0;
+}
+function theoQamSer(M, snrDb) {
+  const snr = Math.pow(10, snrDb / 10);
+  const sM = Math.sqrt(M);
+  const pPam = (1 - 1 / sM) * erfc(Math.sqrt((3 * snr) / (2 * (M - 1))));
+  return 1 - (1 - pPam) * (1 - pPam);
+}
+
+function tickAwgnTab() {
+  const M = Number(document.getElementById('sdr-mod').value);
+  const Mside = Math.round(Math.sqrt(M));
+  const snrDb = Number(document.getElementById('sdr-snr').value);
+  const noiseEn = document.getElementById('sdr-enable').checked;
+
+  // Normalized PAM levels in [-1, 1]
+  const lvls = [];
+  for (let i = 0; i < Mside; i++) lvls.push((2 * i - (Mside - 1)) / (Mside - 1));
+  let es = 0;
+  for (const a of lvls) for (const b of lvls) es += a * a + b * b;
+  es /= M;
+  const sigma = noiseEn ? Math.sqrt((es / Math.pow(10, snrDb / 10)) / 2) : 0;
+
+  const step = 2 / (Mside - 1);
+  const sliceIdx = (v) => Math.max(0, Math.min(Mside - 1, Math.round((v + 1) / step)));
+
+  for (let k = 0; k < 140; k++) {
+    const ti = (sdrCaI.nextU32() >>> 28) % Mside;
+    const tq = (sdrCaQ.nextU32() >>> 28) % Mside;
+    const ci = lvls[ti], cq = lvls[tq];
+    const ni = sigma * hwGaussUnit(sdrCaI.nextU32());
+    const nq = sigma * hwGaussUnit(sdrCaQ.nextU32());
+    const ri = ci + ni, rq = cq + nq;
+    const err = (sliceIdx(ri) !== ti) || (sliceIdx(rq) !== tq);
+
+    sdrSigPow += ci * ci + cq * cq;
+    sdrErrPow += ni * ni + nq * nq;
+    sdrSyms++; if (err) sdrErrs++;
+    sdrSumI += ni; sdrSumQ += nq; sdrSumI2 += ni * ni; sdrSumQ2 += nq * nq; sdrSumIQ += ni * nq;
+
+    sdrPts.push([ri, rq, err]);
+    sdrResPts.push([ni, nq]);
+    if (sdrPts.length > 2600) { sdrPts.shift(); sdrResPts.shift(); }
+  }
+
+  // Draw Constellation
+  const cc = document.getElementById('sdr-const');
+  const ctx = cc.getContext('2d');
+  ctx.fillStyle = '#0b1120'; ctx.fillRect(0, 0, cc.width, cc.height);
+  const side = Math.min(cc.width, cc.height) - 44;
+  const ox = (cc.width - side) / 2, oy = (cc.height - side) / 2;
+  const lim = 1.65;
+  ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1;
+  ctx.strokeRect(ox, oy, side, side);
+  ctx.beginPath(); ctx.moveTo(ox, oy + side / 2); ctx.lineTo(ox + side, oy + side / 2);
+  ctx.moveTo(ox + side / 2, oy); ctx.lineTo(ox + side / 2, oy + side); ctx.stroke();
+
+  for (const [ri, rq, err] of sdrPts) {
+    const sx = ox + ((ri + lim) / (2 * lim)) * side;
+    const sy = oy + (1 - (rq + lim) / (2 * lim)) * side;
+    ctx.fillStyle = err ? 'rgba(251,113,133,0.85)' : 'rgba(56,189,248,0.58)';
+    ctx.fillRect(sx - 1.1, sy - 1.1, 2.2, 2.2);
+  }
+  ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 1.8;
+  for (const li of lvls) for (const lq of lvls) {
+    const sx = ox + ((li + lim) / (2 * lim)) * side;
+    const sy = oy + (1 - (lq + lim) / (2 * lim)) * side;
+    ctx.beginPath(); ctx.arc(sx, sy, 4.5, 0, Math.PI * 2); ctx.stroke();
+  }
+
+  // Draw Residual Circular Symmetry Cloud
+  const rc = document.getElementById('sdr-res');
+  const rctx = rc.getContext('2d');
+  rctx.fillStyle = '#0b1120'; rctx.fillRect(0, 0, rc.width, rc.height);
+  const rSide = rc.height - 32, rx0 = (rc.width - rSide) / 2, ry0 = 16;
+  const rLim = Math.max(0.05, 4.0 * (sigma || 0.1));
+  rctx.strokeStyle = '#334155'; rctx.strokeRect(rx0, ry0, rSide, rSide);
+  for (let s = 1; s <= 3; s++) {
+    rctx.strokeStyle = 'rgba(251,113,133,0.55)'; rctx.setLineDash([4, 4]);
+    rctx.beginPath(); rctx.arc(rx0 + rSide / 2, ry0 + rSide / 2, (s * sigma / rLim) * (rSide / 2), 0, Math.PI * 2); rctx.stroke();
+  }
+  rctx.setLineDash([]);
+  rctx.fillStyle = 'rgba(52,211,153,0.55)';
+  for (const [ni, nq] of sdrResPts) {
+    const sx = rx0 + ((ni + rLim) / (2 * rLim)) * rSide;
+    const sy = ry0 + (1 - (nq + rLim) / (2 * rLim)) * rSide;
+    rctx.fillRect(sx - 1, sy - 1, 2, 2);
+  }
+
+  // Telemetry HUD
+  const mSnr = noiseEn ? (10 * Math.log10(sdrSigPow / Math.max(1e-12, sdrErrPow))) : Infinity;
+  const evm  = noiseEn ? (100 * Math.sqrt(sdrErrPow / Math.max(1e-12, sdrSigPow))) : 0;
+  const rho  = noiseEn && sdrSyms > 10
+    ? (sdrSumIQ - sdrSumI * sdrSumQ / sdrSyms) / Math.sqrt(Math.max(1e-12, (sdrSumI2 - sdrSumI ** 2 / sdrSyms) * (sdrSumQ2 - sdrSumQ ** 2 / sdrSyms)))
+    : 0;
+  document.getElementById('sdr-msnr').textContent = noiseEn ? mSnr.toFixed(2) + ' dB' : '∞ (BYPASS)';
+  document.getElementById('sdr-evm').textContent  = evm.toFixed(2) + '%';
+  document.getElementById('sdr-ser').textContent  = (100 * sdrErrs / sdrSyms).toFixed(3) + '%';
+  document.getElementById('sdr-tser').textContent = noiseEn ? (100 * theoQamSer(M, snrDb)).toFixed(3) + '%' : '0.000%';
+  document.getElementById('sdr-rho').textContent  = rho.toFixed(4);
+  document.getElementById('sdr-cnt').textContent  = sdrSyms.toLocaleString();
+}
+
+// ============================================================================
+// MAIN 60FPS ANIMATION LOOP
+// ============================================================================
+onDistChange();
+function loop() {
+  if (activeTab === 'ca') tickCaTab();
+  else if (activeTab === 'dist') tickDistTab();
+  else if (activeTab === 'awgn') tickAwgnTab();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

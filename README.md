@@ -19,6 +19,11 @@ A synthesizable SystemVerilog random number generator & AWGN channel IP suite bu
 ### Inline AXI4-Stream AWGN Channel (`rtl/rng_awgn_channel.sv`: Real 10 dB Sine + Complex 15 dB 16-QAM I/Q)
 ![Inline AWGN Channel Diagnostics](docs/charts/awgn_channel_diagnostics.svg)
 
+### C++26 `std::simd` Real-Time BER Waterfall Demo (`demo/ber_waterfall_demo.cpp` — 4.6M Symbols in 140 ms!)
+![C++26 std::simd QPSK / 16-QAM / 64-QAM SER Waterfall](docs/charts/ber_waterfall_demo.svg)
+
+> **Interactive Browser Lab:** Open [`docs/demo.html`](docs/demo.html) in any browser for a live 60 fps playground featuring: (1) a live 64-cell Rule 90/150 CA space-time waterfall + weak-seed `64'h1` light-cone & zero-seed lockup demo, (2) all 14 distributions with live sliders, FFT spectrum, and live Web Audio White/Pink noise playback, and (3) an interactive QPSK / 16-QAM / 64-QAM AWGN SDR constellation simulator.
+
 ---
 
 ## Architecture
